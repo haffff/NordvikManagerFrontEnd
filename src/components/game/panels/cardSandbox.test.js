@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { withCardCsp, CARD_GUARD_SCRIPT } from './cardSandbox';
+import { withCardCsp, withLightScheme, CARD_GUARD_SCRIPT } from './cardSandbox';
 
 // The card's own CSP, from the GM's host list. It goes first in <head>, before any of the
 // card's styles or scripts, and can only tighten the sandbox page's header policy.
@@ -132,4 +132,14 @@ describe('the card guard script', () => {
     }
     expect(typeof window.fetch).toBe('function');
   });
+});
+
+describe('withLightScheme', () => {
+  const scheme = (html) => new DOMParser().parseFromString(withCardCsp(withLightScheme(html), []), 'text/html').head.querySelector('meta[name="color-scheme"]')?.content;
+
+  it('leaves the security policy first', () => {
+    expect(isPolicyFirst(withCardCsp(withLightScheme('<!doctype html><head><style>a{}</style></head>'), []))).toBe(true);
+  });
+  it('keeps a card light', () => expect(scheme('<p>x</p>')).toBe('only light'));
+  it("leaves a card's own choice first", () => expect(scheme('<head><meta name="color-scheme" content="dark"></head>')).toBe('dark'));
 });

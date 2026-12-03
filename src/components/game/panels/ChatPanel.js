@@ -284,7 +284,8 @@ function useCommandAutocomplete(message, setMessage, textareaRef, players, meId)
 const ChatBubble = React.memo(({ item, nextItem, players, currentPlayerId, gmId, onWhisper }) => {
   const player     = players.find((y) => y.id === item.playerId);
   const isSelf     = player !== undefined && player.id === currentPlayerId;
-  const showSender = item.playerId !== nextItem?.playerId;
+  // Rolls (templates) always say whose they are.
+  const showSender = Boolean(item.isTemplate) || item.playerId !== nextItem?.playerId;
   // Whisper / GM roll — seen only by the sender, the recipient and the GM.
   const privacy    = describePrivacy(item, { players, meId: currentPlayerId, gmId });
 
@@ -313,7 +314,7 @@ const ChatBubble = React.memo(({ item, nextItem, players, currentPlayerId, gmId,
         <ChatMessageContent item={item} />
       </Box>
 
-      {/* Sender label — only on the last message in a consecutive run */}          {showSender && (
+      {/* Sender label — on the last message in a consecutive run, and on every roll */}          {showSender && (
             <Flex direction="row" alignItems="center" gap="6px" px="8px" mt="2px" mb="10px">
           {player && <PlayerAvatar size="20px" player={player} />}
           {player && !isSelf && onWhisper ? (

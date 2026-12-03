@@ -6,7 +6,23 @@ import { renderWithProviders } from '../../../setupTests';
 // Selecting several entries (Ctrl/⌘, Shift) and moving them together by dragging one.
 
 vi.mock('../base/Subscribable', () => ({ default: () => null }));
-vi.mock('../base/Modals/InputModal', () => ({ default: () => null }));
+// Stands in for the dialog: opening it shows a button that saves it with a name.
+vi.mock('../base/Modals/InputModal', async () => {
+  const React = await import('react');
+  return {
+    default: ({ title, openRef, onCloseModal }) => {
+      const [dto, setDto] = React.useState(null);
+      openRef.current = setDto;
+      if (!dto) return null;
+      return (
+        <>
+          <button onClick={() => onCloseModal({ ...dto, name: 'New one' }, true)}>Save: {title}</button>
+          <button onClick={() => onCloseModal(dto, false)}>Cancel: {title}</button>
+        </>
+      );
+    },
+  };
+});
 vi.mock('../../../helpers/transport', () => ({
   ActiveWebHelper: { get: vi.fn() },
   ActiveTransportManager: { Send: vi.fn() },
@@ -327,5 +343,85 @@ describe('DTreeList "Move to folder…"', () => {
     await screen.findByText('Orc');
     fireEvent.click(row('e-orc'));
     expect(screen.queryByRole('button', { name: 'Move to folder…' })).toBeNull();
+  });
+});
+
+describe('DTreeList "Create Folder Here"', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    WebHelper.get.mockImplementation((url, ok) => ok(tree));
+  });
+  const renderTree = (props = {}) =>
+    renderWithProviders(<div style={{ height: 600 }}><DTreeList entityType="Card" items={items} canEditFolders {...props} /></div>);
+  const added = () => ActiveTransportManager.Send.mock.calls.map(([m]) => m).filter((m) => m.command === 'tree_add').map((m) => m.data);
+  const openDialog = async () => {
+    fireEvent.contextMenu(await screen.findByText('Maps'));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Create Folder Here' }));
+  };
+
+  it('creates the folder inside the right-clicked one, and opens it', async () => {
+    renderTree();
+    await screen.findByText('Orc');
+    expect(screen.queryByText('Dungeon')).toBeNull();
+
+    await openDialog();
+    fireEvent.click(await screen.findByRole('button', { name: 'Save: Create folder here' }));
+
+    expect(added()).toEqual([expect.objectContaining({
+      name: 'New one', entryType: 'Card', parentId: 'maps', next: null, isFolder: true, autoConnect: true,
+    })]);
+    expect(await screen.findByText('Dungeon')).toBeInTheDocument();
+  });
+
+  it('creates nothing when cancelled', async () => {
+    renderTree();
+    await openDialog();
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel: Create folder here' }));
+    expect(added()).toEqual([]);
+  });
+
+  it('is not offered to whoever cannot edit folders', async () => {
+    renderTree({ canEditFolders: false });
+    fireEvent.contextMenu(await screen.findByText('Maps'));
+    expect(screen.queryByRole('menuitem', { name: 'Create Folder Here' })).toBeNull();
+  });
+});
+
+// What a drop outside the tree gets (battle map, material chooser).
+describe('DTreeList drag payload', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    sessionStorage.clear();
+    WebHelper.get.mockImplementation((url, ok) => ok(tree));
+  });
+  const renderTree = async () => {
+    renderWithProviders(<div style={{ height: 600 }}><DTreeList entityType="Card" items={items} canEditFolders /></div>);
+    await screen.findByText('Orc');
+  };
+  const startDrag = (id) => fireEvent.dragStart(row(id).querySelector('[data-drag-handle]'), { dataTransfer: makeDataTransfer() });
+  const payload = () => JSON.parse(sessionStorage.getItem('draggable'));
+
+  it('is the dragged item alone, when it is not part of the selection', async () => {
+    await renderTree();
+    startDrag('e-orc');
+    expect(payload()).toEqual({ entityType: 'Card', id: 'orc', ids: ['orc'] });
+  });
+
+  it('is every selected item, in tree order, without folders', async () => {
+    await renderTree();
+    fireEvent.click(row('e-orc'));
+    fireEvent.click(row('e-goblin'), { ctrlKey: true });
+    fireEvent.click(row('maps'), { ctrlKey: true });
+    startDrag('e-orc');
+    expect(payload()).toEqual({ entityType: 'Card', id: 'orc', ids: ['goblin', 'orc'] });
+  });
+
+  it('is nothing for a folder, not even what was dragged before', async () => {
+    await renderTree();
+    startDrag('e-orc');
+    startDrag('maps');
+    expect(payload()).toBeNull();
   });
 });
