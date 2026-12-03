@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Box, HStack, Text } from "@chakra-ui/react";
-import { AUDIO_CATEGORIES, getVolume, setVolume } from "../../../helpers/audioVolume";
+import { AUDIO_CATEGORIES, getVolume, onVolumeChange, setVolume } from "../../../helpers/audioVolume";
 
 /**
  * How loud music, sound effects and notifications play for you, in this browser.
@@ -9,6 +9,9 @@ import { AUDIO_CATEGORIES, getVolume, setVolume } from "../../../helpers/audioVo
 export const AudioVolumeSettings = () => {
   const [volumes, setVolumes] = React.useState(() =>
     Object.fromEntries(AUDIO_CATEGORIES.map(({ key }) => [key, getVolume(key)])));
+
+  // Music can be changed in the status bar too.
+  React.useEffect(() => onVolumeChange((key, volume) => setVolumes((current) => ({ ...current, [key]: volume }))), []);
 
   const change = (key, percent) => {
     const volume = Number(percent) / 100;

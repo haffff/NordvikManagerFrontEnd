@@ -10,6 +10,7 @@ import { playOrWait, forgetWaiting } from "../../helpers/audioUnlock";
 import AudioUnlockNotice from "./AudioUnlockNotice";
 import { streamUrl } from "../../helpers/mediaStream";
 import { playingSounds } from "../../helpers/playingSounds";
+import { nowPlaying } from "../../helpers/nowPlaying";
 import { useResync } from "../../helpers/resync";
 
 // Always-mounted singleton (see Game.js) that owns actual audio playback for the
@@ -136,6 +137,7 @@ export const PlaybackManager = () => {
     if (!entry) return;
     Object.values(entry.elements).forEach(immediate ? disposeAudio : fadeOutAndDispose);
     delete playlistsRef.current[playlistId];
+    nowPlaying.remove(playlistId);
   };
 
   // fromTrackIndex is the index this exact track element was built for (captured at
@@ -172,6 +174,7 @@ export const PlaybackManager = () => {
       trackVolumes: data.trackVolumes ?? {},
     };
     playlistsRef.current[data.playlistId] = entry;
+    nowPlaying.set(data.playlistId, data.nowPlaying);
 
     if (data.mode === 1 /* Concurrent */) {
       entry.trackOrder.forEach((trackId) => {
@@ -204,27 +207,35 @@ export const PlaybackManager = () => {
   const pausePlaylist = (playlistId) => {
     const entry = playlistsRef.current[playlistId];
     if (!entry) return;
+    nowPlaying.remove(playlistId);
     Object.values(entry.elements).forEach((audio) => {
       forgetWaiting(audio);
       audio.pause();
     });
   };
 
-  const resumePlaylist = (playlistId) => {
-    const entry = playlistsRef.current[playlistId];
+  const resumePlaylist = (data) => {
+    const entry = playlistsRef.current[data.playlistId];
     if (!entry) return;
+    nowPlaying.set(data.playlistId, data.nowPlaying);
     Object.values(entry.elements).forEach((audio) => playOrWait(audio));
   };
 
   const changeTrack = (data) => {
     const entry = playlistsRef.current[data.playlistId];
-    if (!entry) return;
+    if (!entry) {
+      // Joined while it was paused, and the GM skipped: starts here. (An older server
+      // doesn't send the volume; better silent than too loud.)
+      if (data.volume !== undefined) startPlaylist({ ...data, mode: 0, currentTrackIndex: data.trackIndex });
+      return;
+    }
 
     // Sequential only — fade out the previous single track element (the next fades in).
     Object.values(entry.elements).forEach(fadeOutAndDispose);
     entry.elements = {};
     entry.trackOrder = data.trackOrder ?? entry.trackOrder;
     entry.currentTrackIndex = data.trackIndex ?? 0;
+    nowPlaying.set(data.playlistId, data.nowPlaying);
 
     const trackId = data.trackId;
     if (trackId) {
@@ -254,7 +265,7 @@ export const PlaybackManager = () => {
         // (the only way local state survives is a prior Pause — Stop always tears it down)
         // — just unpause rather than rebuilding elements from scratch.
         if (playlistsRef.current[data.playlistId]) {
-          resumePlaylist(data.playlistId);
+          resumePlaylist(data);
         } else {
           startPlaylist(data);
         }
@@ -268,6 +279,10 @@ export const PlaybackManager = () => {
         break;
       case "playlist_track_change":
         changeTrack(data);
+        break;
+      case "playlist_now_playing":
+        // The GM hid or showed the track names. Only while it's heard (not paused).
+        if (nowPlaying.has(data.playlistId)) nowPlaying.set(data.playlistId, data.nowPlaying);
         break;
       case "playlist_volume":
         changePlaylistVolume(data);
@@ -363,7 +378,7 @@ export const PlaybackManager = () => {
         startPlaylist(state);
         return;
       }
-      resumePlaylist(id);
+      resumePlaylist(state);
       if (state.volume !== undefined) changePlaylistVolume(state);
     });
   });

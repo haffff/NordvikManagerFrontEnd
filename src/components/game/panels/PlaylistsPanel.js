@@ -17,6 +17,7 @@ import DLabel from "../../uiComponents/base/Text/DLabel";
 import DListItemButton from "../../uiComponents/base/List/ListItemDetails/DListItemButton";
 import VolumeSlider from "../../uiComponents/VolumeSlider";
 import DListItemsButtonContainer from "../../uiComponents/base/List/DListItemsButtonContainer";
+import NowPlaying from "./NowPlaying";
 import SettingsPanel from "../settings/SettingsPanel";
 import ClientMediator from "../../../ClientMediator";
 import { usePermissions } from "../../../contexts/PermissionsContext";
@@ -42,6 +43,7 @@ const EDITABLE_DICT = [
   },
   { key: "shuffle", label: "Shuffle (Sequential only)", type: "boolean" },
   { key: "repeat", label: "Repeat", type: "boolean" },
+  { key: "hideTrackNames", label: "Hide track names from players", type: "boolean" },
   {
     key: "resourceIds",
     label: "Tracks",
@@ -50,6 +52,16 @@ const EDITABLE_DICT = [
     additionalFilter: (item) => item.mimeType?.startsWith("audio"),
   },
 ];
+
+// What the server says of a playlist that plays (playlist_play, GetCurrentPlayback).
+const toPlayback = (data, status) => ({
+  status,
+  mode: data.mode,
+  shuffle: data.shuffle,
+  repeat: data.repeat,
+  trackOrder: data.trackOrder ?? [],
+  index: data.currentTrackIndex ?? 0,
+});
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 
@@ -186,9 +198,10 @@ export const PlaylistsPanel = () => {
   const [selectedId, setSelectedId] = React.useState(null);
   const treeRefreshRef = React.useRef(null);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
-  // { [playlistId]: "playing" | "paused" } — display-only, fed by playback broadcasts.
+  // { [playlistId]: { status: "playing" | "paused", mode, shuffle, repeat, trackOrder, index } }
+  // — display-only, fed by playback broadcasts.
   // PlaybackManager (Game.js) owns the actual audio; this panel only reflects status.
-  const [playbackStatus, setPlaybackStatus] = React.useState({});
+  const [playback, setPlayback] = React.useState({});
   const [isDetailsCollapsed, setIsDetailsCollapsed] = React.useState(false);
 
   // List and detail side by side, or one at a time when narrow.
@@ -223,8 +236,8 @@ export const PlaylistsPanel = () => {
     ClientMediator.sendCommandAsync("Playlist", "GetCurrentPlayback").then((data) => {
       if (!Array.isArray(data)) return;
       const next = {};
-      data.forEach((s) => { next[s.playlistId] = s.isPaused ? "paused" : "playing"; });
-      setPlaybackStatus(next);
+      data.forEach((s) => { next[s.playlistId] = toPlayback(s, s.isPaused ? "paused" : "playing"); });
+      setPlayback(next);
     });
   }, [resyncKey]);
 
@@ -237,20 +250,28 @@ export const PlaylistsPanel = () => {
     const data = event?.data ?? {};
     switch (event?.command) {
       case "playlist_play":
-        setPlaybackStatus((prev) => ({ ...prev, [data.playlistId]: "playing" }));
+        setPlayback((prev) => ({ ...prev, [data.playlistId]: toPlayback(data, "playing") }));
         break;
       case "playlist_pause":
-        setPlaybackStatus((prev) => ({ ...prev, [data.playlistId]: "paused" }));
+        setPlayback((prev) => ({ ...prev, [data.playlistId]: { ...prev[data.playlistId], status: "paused" } }));
         break;
       case "playlist_stop":
-        setPlaybackStatus((prev) => {
+        setPlayback((prev) => {
           const next = { ...prev };
           delete next[data.playlistId];
           return next;
         });
         break;
       case "playlist_track_change":
-        setPlaybackStatus((prev) => ({ ...prev, [data.playlistId]: "playing" }));
+        setPlayback((prev) => ({
+          ...prev,
+          [data.playlistId]: {
+            ...prev[data.playlistId],
+            status: "playing",
+            trackOrder: data.trackOrder ?? prev[data.playlistId]?.trackOrder,
+            index: data.trackIndex ?? 0,
+          },
+        }));
         break;
       default:
         break;
@@ -268,6 +289,7 @@ export const PlaylistsPanel = () => {
       mode: selectedPlaylist.mode,
       shuffle: selectedPlaylist.shuffle,
       repeat: selectedPlaylist.repeat,
+      hideTrackNames: selectedPlaylist.hideTrackNames ?? false,
       resourceIds: (selectedPlaylist.resources ?? []).map((r) => r.id),
     };
   }, [selectedPlaylist]);
@@ -315,6 +337,18 @@ export const PlaylistsPanel = () => {
     }
   };
 
+  // "Next" or "Previous". The track skipped from goes along, so a double click (or a second
+  // GM's click, or the track just ending) doesn't skip twice.
+  const handleSkip = async (playlist, command) => {
+    const { status, body } = await ClientMediator.sendCommandAsync("Playlist", command, {
+      playlistId: playlist.id,
+      fromTrackIndex: playback[playlist.id]?.index,
+    }) ?? {};
+    if (!(status >= 200 && status < 300)) {
+      toaster.create({ title: "Failed to change the track", description: body?.error, type: "error", duration: 5000 });
+    }
+  };
+
   // RemovePlaylist's success path always returns the CommandResponse enum as a bare
   // number (0 Ok / 5 NoChange). Anything else — including `undefined`, which is what
   // the plain-400 "not a player in this game" case yields — is treated as a failure.
@@ -325,7 +359,7 @@ export const PlaylistsPanel = () => {
       return;
     }
     if (selectedId === playlist.id) { setSelectedId(null); split.showList(); }
-    setPlaybackStatus((prev) => {
+    setPlayback((prev) => {
       const next = { ...prev };
       delete next[playlist.id];
       return next;
@@ -355,6 +389,7 @@ export const PlaylistsPanel = () => {
       Mode: Number(merged.mode ?? 0),
       Shuffle: merged.shuffle ?? false,
       Repeat: merged.repeat ?? true,
+      HideTrackNames: merged.hideTrackNames ?? false,
       Kind: 0,
       ResourceIds: merged.resourceIds ?? [],
     });
@@ -412,7 +447,7 @@ export const PlaylistsPanel = () => {
                 <PlaylistCard
                   playlist={p}
                   isSelected={selectedId === p.id}
-                  playbackStatus={playbackStatus[p.id]}
+                  playbackStatus={playback[p.id]?.status}
                   onSelect={(playlist) => openPlaylist(playlist.id)}
                   onPlay={handlePlay}
                   onPause={handlePause}
@@ -421,6 +456,15 @@ export const PlaylistsPanel = () => {
                   onVolume={handleVolume}
                 />
               )}
+            />
+            <NowPlaying
+              playlists={playlists}
+              playback={playback}
+              onPlay={handlePlay}
+              onPause={handlePause}
+              onStop={handleStopPlayback}
+              onNext={(playlist) => handleSkip(playlist, "Next")}
+              onPrevious={(playlist) => handleSkip(playlist, "Previous")}
             />
           </Flex>
         }
