@@ -56,6 +56,7 @@ describe('PlaylistsPanel folder tree', () => {
       if (cmd === 'GetCurrentPlayback') return [];
       if (cmd === 'AddPlaylist') return { status: 200, body: { id: 'p3' } };
       if (cmd === 'Play') return { status: 200, body: {} };
+      if (cmd === 'UpdatePlaylist') return { status: 200, body: 0 };
       return undefined;
     });
     WebHelper.get.mockImplementation((url, ok) => { if (url.startsWith('battlemap/getTree')) ok(tree); });

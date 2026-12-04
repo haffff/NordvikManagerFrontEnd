@@ -392,7 +392,7 @@ export const PlaylistsPanel = () => {
       HideTrackNames: merged.hideTrackNames ?? false,
       Kind: 0,
       ResourceIds: merged.resourceIds ?? [],
-    });
+    }) ?? {};
     if (status < 200 || status >= 300) {
       toaster.create({ title: "Failed to save playlist", description: body?.error, type: "error", duration: 5000 });
       return;
