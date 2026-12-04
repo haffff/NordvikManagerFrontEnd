@@ -21,6 +21,7 @@ import DockableHelper from "../../helpers/DockableHelper";
 import { DragOptimizationProvider } from "../uiComponents/base/DragOptimizationContext";
 import { PermissionsProvider } from "../../contexts/PermissionsContext";
 import PlaybackManager from "./PlaybackManager";
+import MusicStatus from "./MusicStatus";
 import BlockedNoticesManager from "./BlockedNoticesManager";
 import TurnOrderManager from "./turnOrder/TurnOrderManager";
 import RequestInputManager from "./RequestInputManager";
@@ -299,6 +300,7 @@ export const Game = ({ gameID, onExit, centralSessionId, onAuthFailure }) => {
       >
         <Flex justify="space-between" align="center" gap={2}>
           <WebSocketStatus showDetails={true} compact={true} />
+          <MusicStatus />
           {!(connectionError || initError) && !mobile && <MinimizedWindowsBar state={state} />}
           {(connectionError || initError) && (
             <Flex align="center" gap={2} flex={1} justify="center">
