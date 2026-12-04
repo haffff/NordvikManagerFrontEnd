@@ -55,3 +55,16 @@ describe('RollChatTemplate', () => {
     expect(button).toBeDisabled();
   });
 });
+
+describe('RollChatTemplate names the dice', () => {
+  const die = (index, diceValue, times, result) => ({ index, diceValue, times, result });
+
+  it.each([
+    ['1d20', [die(0, 20, 1, 14)]],
+    ['2d6', [die(0, 6, 2, 3), die(0, 6, 2, 4)]],
+    ['4dF', [0, 1, -1, 1].map((r) => die(0, 0, 4, r))],
+  ])('%s', (name, dices) => {
+    renderWithProviders(<RollChatTemplate object={{ roll: { result: 1, rolled: '{0}', dices } }} />);
+    expect(screen.getAllByText(name)).toHaveLength(1);
+  });
+});

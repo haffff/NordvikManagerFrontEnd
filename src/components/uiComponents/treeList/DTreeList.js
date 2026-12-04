@@ -89,6 +89,7 @@ const FolderLabel = React.memo(({ id, name, icon, color, treeId, node, actions, 
         <MenuRoot onOpenChange={(d) => { if (d.open) actions.onSelect(node); }}>
             <MenuContextTrigger>{content}</MenuContextTrigger>
             <MenuContent>
+                <DropDownItem name="Create Folder Here" icon={FaPlus} onClick={() => actions.onCreateFolderHere(node)} />
                 <DropDownItem name="Edit Folder" icon={FaEdit} onClick={() => actions.onEditFolder(node)} />
                 <DropDownItem name="Delete Folder" icon={FaMinusCircle} onClick={() => actions.onDeleteFolder(node)} />
                 <DropDownItem name="Delete All" icon={FaTrashAlt} onClick={() => actions.onDeleteAllFolder(node)} />
@@ -310,7 +311,10 @@ export const DTreeList = ({
 
     // modal open-fn refs
     const openCreateRef = React.useRef();
+    const openCreateHereRef = React.useRef();
     const openEditRef   = React.useRef();
+    // The folder an open "Create Folder Here" modal creates in (the right-clicked one).
+    const createHereTargetRef = React.useRef(null);
     // Tracks which folder an in-flight "Edit Folder" modal is for — set explicitly
     // by handleEditFolder rather than read from `selected`, since a right-click
     // targets a specific node regardless of what's currently selected.
@@ -322,6 +326,7 @@ export const DTreeList = ({
 
     // Handler refs so row labels (memoised) always call the latest implementation.
     const handleSelectRef        = React.useRef(() => {});
+    const handleCreateFolderHereRef = React.useRef(() => {});
     const handleEditFolderRef    = React.useRef(() => {});
     const handleDeleteFolderRef  = React.useRef(() => {});
     const handleOpenDeleteAllRef = React.useRef(() => {});
@@ -330,6 +335,7 @@ export const DTreeList = ({
     // Stable object passed into row context menus — never changes identity.
     const contextMenuActions = React.useRef({
         onSelect:          (node) => handleSelectRef.current(node),
+        onCreateFolderHere: (node) => handleCreateFolderHereRef.current(node),
         onEditFolder:      (node) => handleEditFolderRef.current(node),
         onDeleteFolder:    (node) => handleDeleteFolderRef.current(node),
         onDeleteAllFolder: (node) => handleOpenDeleteAllRef.current(node),
@@ -457,10 +463,22 @@ export const DTreeList = ({
         setMoving(null);
     }, [moving]);
 
-    // Dragging a leaf onto the battle map: HandleDrop reads this payload.
+    // Dragging a leaf out of the tree: the battle map's HandleDrop reads `id`, the material
+    // chooser `ids` (the whole multi-selection the leaf is part of, in tree order, no folders).
     const handleRowDragStart = React.useCallback((node) => {
-        if (node.isFolder || !node.entity) return;
-        sessionStorage.setItem("draggable", JSON.stringify({ entityType: entityTypeRef.current, id: node.entity.id }));
+        // Nothing to drop elsewhere; don't leave the previous drag's payload behind either.
+        if (node.isFolder || !node.entity) { sessionStorage.removeItem("draggable"); return; }
+        const { ids: picked } = selectionRef.current;
+        let ids = [node.entity.id];
+        if (picked.size > 1 && picked.has(node.id)) {
+            const byId = new Map(treeItemsRef.current.map(x => [x.id, x]));
+            ids = treeOrder(nodesRef.current)
+                .filter(id => picked.has(id))
+                .map(id => byId.get(id))
+                .filter(x => x && !x.isFolder)
+                .map(x => x.targetId);
+        }
+        sessionStorage.setItem("draggable", JSON.stringify({ entityType: entityTypeRef.current, id: node.entity.id, ids }));
     }, []);
 
     // ── folder operations ──────────────────────────────────────────────────────
@@ -471,6 +489,24 @@ export const DTreeList = ({
                     next: parent ?? null, parentId: null, isFolder: true, autoConnect: true },
         });
     }, [entityType]);
+
+    // "Create Folder Here": a subfolder at the end of the right-clicked folder, which opens
+    // to show it.
+    const handleCreateFolderHere = React.useCallback((folder) => {
+        if (!folder?.id) return;
+        createHereTargetRef.current = folder;
+        openCreateHereRef.current?.({ name: "" });
+    }, []);
+    const createFolderInside = React.useCallback(({ name, color, icon }) => {
+        const parentId = createHereTargetRef.current?.id;
+        if (!parentId) return;
+        WebSocketManagerInstance.Send({
+            command: "tree_add",
+            data: { name, color, icon, entryType: entityType,
+                    next: null, parentId, isFolder: true, autoConnect: true },
+        });
+        setOpen(parentId, true);
+    }, [entityType, setOpen]);
 
     // `folder` is required (not defaulted to selected) — the context menu passes the
     // right-clicked node explicitly, which may differ from whatever is selected.
@@ -584,6 +620,7 @@ export const DTreeList = ({
     handleDeleteFolderRef.current  = handleDeleteFolder;
     handleOpenDeleteAllRef.current = handleOpenDeleteAll;
     handleEditFolderRef.current    = handleEditFolder;
+    handleCreateFolderHereRef.current = handleCreateFolderHere;
 
     // "Add after" choices in the create-folder modal, with folder paths.
     const getFolderOptions = () =>
@@ -627,6 +664,14 @@ export const DTreeList = ({
                 ]}
                 openRef={openCreateRef}
                 onCloseModal={(data, success) => { if (success) handleCreateFolder(data); }}
+            />
+
+            {/* Create folder inside the right-clicked one */}
+            <InputModal
+                title="Create folder here"
+                getConfigDict={() => FOLDER_CONFIG}
+                openRef={openCreateHereRef}
+                onCloseModal={(data, success) => { if (success) createFolderInside(data); }}
             />
 
             {/* Edit / rename folder */}

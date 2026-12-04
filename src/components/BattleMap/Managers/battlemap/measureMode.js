@@ -3,6 +3,7 @@ import ClientMediator from "../../../../ClientMediator";
 import UtilityHelper from "../../../../helpers/UtilityHelper";
 import { glowTokensIn } from "../../Helpers/areaGlow";
 import { areaColors } from "../../Helpers/areaColors";
+import { endMeasure } from "../../Behaviors/Client/Measure/endMeasure";
 
 // The ruler.
 export const measureMode = {
@@ -127,6 +128,7 @@ export const measureMode = {
       } else {
         if (canvas.measureMode) {
           this.CleanPreviews();
+          endMeasure(canvas, this.contextId); // also one whose shapes are still being made
           glowTokensIn(canvas, null, "", "beforeMeasureShadow");
           canvas.modeLock = undefined;
           canvas.measureMode = undefined;

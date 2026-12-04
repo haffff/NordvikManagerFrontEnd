@@ -4,12 +4,16 @@ import UtilityHelper from "../../../../../helpers/UtilityHelper";
 import ClientMediator from "../../../../../ClientMediator";
 import { measureArea } from "../../../Helpers/measure";
 import { buildAreaObject } from "../../../Helpers/buildArea";
+import { endMeasure, isMeasurePress } from "./endMeasure";
 
 // Starts a measurement where the map was clicked: a ruler arrow (Line), or an area — Circle,
 // Cone or Rect, drawn as markers are (Helpers/buildArea.js) — plus the text next to it.
 export class OnMouseDownMeasureStartClientBehavior {
   Handle(opt, canvas, map, battleMapId) {
-    if (!(canvas.measureMode && canvas.measure)) return;
+    if (!(canvas.measureMode && canvas.measure) || !isMeasurePress(opt.e)) return;
+    // One left over (its release never came) would stay on the map for good.
+    endMeasure(canvas, battleMapId);
+    const run = canvas.measureRun;
 
     const { x, y } = canvas.getPointerWithAlign(opt);
     const player = ClientMediator.sendCommand("Game", "GetCurrentPlayer");
@@ -22,6 +26,8 @@ export class OnMouseDownMeasureStartClientBehavior {
     canvas.measure.originY = y;
 
     const start = (arrow, measure) => {
+      // Released, or measuring switched off, before the shapes were ready.
+      if (canvas.measureRun !== run || !canvas.measure) return;
       arrow.set({ ...commonProps, previewId: UtilityHelper.GenerateUUID() });
       canvas.previewArrow = arrow;
       canvas.add(arrow);

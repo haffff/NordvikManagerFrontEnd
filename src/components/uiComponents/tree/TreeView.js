@@ -18,7 +18,7 @@ const FALLBACK_VIEWPORT = 600;     // used until the container has been measured
 const INDENT_PX = 14;
 const AUTO_OPEN_MS = 600;
 const EDGE_SCROLL_PX = 36;
-const DRAG_TYPE = "application/x-nordvik-tree";
+export const DRAG_TYPE = "application/x-nordvik-tree";
 const GUARDED_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "Enter", " ", "Delete", "Backspace"]);
 
 const selectedBg = "rgba(66,153,225,0.18)";

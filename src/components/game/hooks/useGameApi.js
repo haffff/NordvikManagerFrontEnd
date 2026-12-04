@@ -62,7 +62,13 @@ export const useGameApi = ({ state, gameState, CreateLayoutElement, playerRef: _
     // Accepts both a plain id string and a { id } object so all callers work.
     const SetLayout = async (idOrObj) => {
       const id = idOrObj?.id ?? idOrObj;
-      const fetched = await WebHelper.getAsync(`battlemap/GetLayout?id=${id}`);
+      let fetched = await WebHelper.getAsync(`battlemap/GetLayout?id=${id}`);
+      if (!fetched?.value && id && id === gameRef.current?.defaultLayout?.id) {
+        // A player may not have Read on the default layout itself, but the game always
+        // comes with it (the GM may have changed it since, so ask again).
+        const game = await WebHelper.getAsync('battlemap/getfullgame');
+        fetched = game?.defaultLayout ?? gameRef.current.defaultLayout;
+      }
       if (!fetched?.value) {
         // Missing/no-permission layout (e.g. GetLayout denied access) — bail out
         // without touching rootPanel, so the dockable Container keeps rendering

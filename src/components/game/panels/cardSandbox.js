@@ -93,6 +93,20 @@ export function withCardCsp(html, origins) {
   return (doc.doctype ? "<!DOCTYPE html>" : "") + doc.documentElement.outerHTML;
 }
 
+// Cards are light unless they say otherwise: no browser auto-dark, no Dark Reader. Last in
+// <head>, so a card's own color-scheme comes first and wins. Call it before withCardCsp,
+// whose policy must come first in <head>.
+export function withLightScheme(html) {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  for (const [name, content] of [["color-scheme", "only light"], ["darkreader-lock", ""]]) {
+    const meta = doc.createElement("meta");
+    meta.setAttribute("name", name);
+    meta.setAttribute("content", content);
+    doc.head.append(meta);
+  }
+  return (doc.doctype ? "<!DOCTYPE html>" : "") + doc.documentElement.outerHTML;
+}
+
 const NONCE_PLACEHOLDER = '__NM_SANDBOX_NONCE__';
 const WS_COMMANDS_PLACEHOLDER = '__NM_WS_COMMANDS__';
 
