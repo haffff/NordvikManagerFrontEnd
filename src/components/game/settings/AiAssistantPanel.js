@@ -23,7 +23,7 @@ export const AiAssistantPanel = () => {
   ctx.setTitle("AI assistant");
 
   const [settings, setSettings] = React.useState(undefined);
-  const [agents, setAgents] = React.useState([]);
+  const [agents, setAgents] = React.useState(null); // null until loaded
   const [draft, setDraft] = React.useState(null);
   const [busy, setBusy] = React.useState(false);
   // A game hosted in a browser has no AI provider to set (its "no-ai" limitation); the server-only
@@ -132,7 +132,11 @@ export const AiAssistantPanel = () => {
             <NativeSelect.Root size="xs">
               <NativeSelect.Field aria-label="Speaks as" value={draft.actAsPlayerId} onChange={(e) => set({ actAsPlayerId: e.target.value })}>
                 <option value="">Speaks and acts as whoever asks</option>
-                {agents.map((a) => <option key={a.id} value={a.id}>{`Speaks and acts as ${a.name} (AI player)`}</option>)}
+                {(agents ?? []).map((a) => <option key={a.id} value={a.id}>{`Speaks and acts as ${a.name} (AI player)`}</option>)}
+                {/* the chosen AI player is gone: /ai refuses until a GM picks again */}
+                {draft.actAsPlayerId && agents && !agents.some((a) => a.id === draft.actAsPlayerId) && (
+                  <option value={draft.actAsPlayerId} disabled>A removed AI player: choose another</option>
+                )}
               </NativeSelect.Field>
               <NativeSelect.Indicator />
             </NativeSelect.Root>

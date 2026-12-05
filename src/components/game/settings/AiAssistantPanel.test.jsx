@@ -61,6 +61,14 @@ describe('AiAssistantPanel', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
   });
 
+  it('says when the AI player it spoke as is gone', async () => {
+    ActiveWebHelper.getAsync.mockResolvedValue(settings({ actAsPlayerId: 'gone' }));
+    renderWithProviders(<AiAssistantPanel />);
+
+    const select = await screen.findByLabelText('Speaks as');
+    await waitFor(() => expect(select.selectedOptions[0]?.text).toBe('A removed AI player: choose another'));
+  });
+
   it("says a game hosted in a browser can't use it", async () => {
     useGameHostInfo.mockReturnValue({ kind: 'browser', unavailable: [{ path: 'api/Agent' }] });
     ActiveWebHelper.getAsync.mockResolvedValue(settings({ serverConfigured: false }));

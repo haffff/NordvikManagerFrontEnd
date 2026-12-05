@@ -27,7 +27,7 @@ export const AssistantSection = ({ assistant, canEdit, onSaved }) => {
   const [baseUrl, setBaseUrl] = React.useState(assistant.baseUrl ?? "");
   const [model, setModel] = React.useState(assistant.model ?? "");
   const [apiKey, setApiKey] = React.useState("");
-  const [rounds, setRounds] = React.useState(String(assistant.maxToolRounds || 6));
+  const [rounds, setRounds] = React.useState(String(assistant.maxToolRounds || 10));
   const [timeout, setTimeoutSeconds] = React.useState(String(assistant.timeoutSeconds || 60));
   const [busy, setBusy] = React.useState(false);
   const [testResult, setTestResult] = React.useState(null);
@@ -35,13 +35,16 @@ export const AssistantSection = ({ assistant, canEdit, onSaved }) => {
   React.useEffect(() => {
     setBaseUrl(assistant.baseUrl ?? "");
     setModel(assistant.model ?? "");
-    setRounds(String(assistant.maxToolRounds || 6));
+    setRounds(String(assistant.maxToolRounds || 10));
     setTimeoutSeconds(String(assistant.timeoutSeconds || 60));
   }, [assistant.baseUrl, assistant.model, assistant.maxToolRounds, assistant.timeoutSeconds]);
 
   const configured = Boolean(assistant.baseUrl && assistant.model);
   const provider = providerOf(baseUrl);
   const addressChanged = configured && trimSlash(baseUrl) !== trimSlash(assistant.baseUrl);
+  // Test asks the saved provider: with unsaved changes it would check the old one.
+  const unsaved = trimSlash(baseUrl) !== trimSlash(assistant.baseUrl) || model.trim() !== (assistant.model ?? "")
+    || apiKey.trim() !== "" || rounds !== String(assistant.maxToolRounds || 10) || timeout !== String(assistant.timeoutSeconds || 60);
 
   const pick = (id) => {
     const preset = AI_PROVIDERS.find((p) => p.id === id);
@@ -142,8 +145,8 @@ export const AssistantSection = ({ assistant, canEdit, onSaved }) => {
               value={apiKey} disabled={!canEdit} onChange={(e) => setApiKey(e.target.value)} />
           </Box>
           <Box>
-            <Text fontSize="sm">Tool steps per question</Text>
-            <Input size="sm" type="number" min={1} max={20} width="32" aria-label="Tool steps per question" value={rounds} disabled={!canEdit}
+            <Text fontSize="sm">Tool calls per question</Text>
+            <Input size="sm" type="number" min={1} max={20} width="32" aria-label="Tool calls per question" value={rounds} disabled={!canEdit}
               onChange={(e) => setRounds(e.target.value)} />
           </Box>
           <Box>
@@ -157,7 +160,8 @@ export const AssistantSection = ({ assistant, canEdit, onSaved }) => {
         )}
         <HStack className="nm_wrapRow">
           <Button size="sm" aria-label="Save AI assistant" disabled={!canEdit || busy || !validNumbers} onClick={saveForm}>Save</Button>
-          <Button size="sm" variant="outline" aria-label="Test AI assistant" disabled={busy || !configured} onClick={test}>Test</Button>
+          <Button size="sm" variant="outline" aria-label="Test AI assistant" disabled={busy || !configured || unsaved}
+            title={unsaved ? "Save first: Test checks the saved provider" : undefined} onClick={test}>Test</Button>
           {assistant.hasApiKey && (
             <Button size="sm" variant="outline" aria-label="Remove AI key" disabled={!canEdit || busy}
               onClick={() => save({ ...keep, clearApiKey: true })}>
