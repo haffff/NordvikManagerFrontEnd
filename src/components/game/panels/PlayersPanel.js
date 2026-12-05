@@ -17,6 +17,7 @@ import { BasePanel } from "../../uiComponents/base/BasePanel";
 import { useDimensions } from "../../uiComponents/hooks/useDimensions";
 import { usePermissions } from "../../../contexts/PermissionsContext";
 import { AddAiPlayerForm } from "./AddAiPlayerForm";
+import { useAiSwitches } from "../settings/useAiSwitches";
 
 // ─── Online indicator dot ─────────────────────────────────────────────────────
 
@@ -138,6 +139,8 @@ export const PlayersPanel = () => {
   // Managing players (settings, kick) follows Edit on the game.
   const { canEditGame } = usePermissions();
   const isAdmin = canEditGame;
+  // AI players only while the game allows them (Settings → Game → AI).
+  const aiSwitches = useAiSwitches();
 
   const panelRef = React.useRef(null);
   const { width, height } = useDimensions(panelRef);
@@ -209,7 +212,7 @@ export const PlayersPanel = () => {
           );
         })}
       </DList>
-      {isAdmin && !compact && (
+      {isAdmin && !compact && aiSwitches.llms && aiSwitches.aiPlayers && (
         <AddAiPlayerForm
           humans={entries.map((e) => e.player).filter((p) => !p.isAgent && !(p.system ?? p.System))}
         />
