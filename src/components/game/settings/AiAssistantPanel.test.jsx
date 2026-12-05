@@ -9,6 +9,9 @@ import ClientMediator from '../../../ClientMediator';
 import { toaster } from '../../ui/toaster';
 import { useGameHostInfo } from '../../../host/hostInfo';
 
+// jsdom has no PointerEvent; the Switch (Zag) makes one when its input loses focus.
+if (!window.PointerEvent) window.PointerEvent = class PointerEvent extends MouseEvent {};
+
 vi.mock('../../../helpers/transport', () => ({
   ActiveWebHelper: { GameId: 'game-1', getAsync: vi.fn(), postAsync: vi.fn() },
 }));
