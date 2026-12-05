@@ -6,6 +6,8 @@ export const CHAT_COMMANDS = [
   { command: "/gr", description: "Roll only you and the GM see" },
   { command: "/w", description: "Whisper to a player (the GM sees it too)" },
   { command: "/gm", description: "Message only the GM" },
+  { command: "/ai", description: "Ask the game's AI assistant (you and the GMs see it)" },
+  { command: "/ai!", description: "Ask the AI assistant, answer for everyone" },
   { command: "/help", description: "List the chat commands" },
   { command: "/c", description: "Run a client command" },
 ];

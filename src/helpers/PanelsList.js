@@ -26,6 +26,7 @@ import LayoutSettingsPanel from "../components/game/settings/LayoutSettingsPanel
 import MapSettingsPanel from "../components/game/settings/MapSettingsPanel";
 import PlayerSettingsPanel from "../components/game/settings/PlayerSettingsPanel";
 import ConnectAiPanel from "../components/game/settings/ConnectAiPanel";
+import AiAssistantPanel from "../components/game/settings/AiAssistantPanel";
 
 
 export const PanelList = {
@@ -51,6 +52,7 @@ export const PanelList = {
     GameSettingsPanel: GameSettingsPanel,
     PlayerSettingsPanel: PlayerSettingsPanel,
     ConnectAiPanel: ConnectAiPanel,
+    AiAssistantPanel: AiAssistantPanel,
     LayoutSettingsPanel: LayoutSettingsPanel,
     CardSettingsPanel: CardSettingsPanel,
     MaterialsPanel: MaterialsPanel,

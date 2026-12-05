@@ -6,6 +6,7 @@ import { FaTimes } from "@react-icons/all-files/fa/FaTimes";
 import WebHelper from "../../../helpers/WebHelper";
 import { showError } from "./serverErrors";
 import { UpdateSection } from "./UpdateSection";
+import { AssistantSection } from "./AssistantSection";
 
 /**
  * One list setting: entries from appsettings (locked, shown with a lock) and the ones saved
@@ -130,7 +131,8 @@ const UploadLimits = ({ limits, canEdit, onSave }) => {
 
 /**
  * Application Settings → Server. Owner settings kept in the server's server-settings.json:
- * private hosts actions may reach, hosts addon cards may load from, upload limits, and the addon registry.
+ * private hosts actions may reach, hosts addon cards may load from, upload limits, the in-game AI assistant's
+ * provider, and the addon registry.
  * Entries from appsettings are shown locked; the rest can be changed here and apply at once.
  */
 export const ServerSettingsTab = () => {
@@ -239,6 +241,9 @@ export const ServerSettingsTab = () => {
           onSave={(body) => put("serversettings/upload-limits", body, "Could not save the upload limits")}
         />
       )}
+
+      {/* an older server has no assistant */}
+      {settings.assistant && <AssistantSection assistant={settings.assistant} canEdit={canEdit} onSaved={apply} />}
 
       <Section title="Addon registry">
         <Text fontSize="sm" color="fg.muted">
