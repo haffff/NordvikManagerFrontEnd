@@ -53,6 +53,67 @@ async function fetchCentralProfile(centralUserId) {
   return _profileCache[centralUserId];
 }
 
+// Why a moderation request failed: the server's own message if it sent one
+// ({ error } or { message }), else its status.
+async function failureReason(resp) {
+  try {
+    const body = await resp.json();
+    const message = body?.error ?? body?.message;
+    if (typeof message === "string" && message.trim()) return message.trim();
+  } catch {
+    // not JSON
+  }
+  // The backend refuses non-admins with a bare 401.
+  if (resp.status === 401 || resp.status === 403) return "you are not allowed to do this";
+  if (resp.status === 404) return "the server does not know this action or user";
+  return `the server answered ${resp.status}`;
+}
+
+const sentence = (text) => (/[.!?…]$/.test(text) ? text : `${text}.`);
+
+// The account's name on the central server: null while loading, a shortened id if the
+// profile can't be loaded.
+function useCentralUsername(centralUserId) {
+  const [profile, setProfile] = React.useState(undefined); // undefined = loading, null = failed
+
+  React.useEffect(() => {
+    let alive = true;
+    fetchCentralProfile(centralUserId).then((p) => { if (alive) setProfile(p); });
+    return () => { alive = false; };
+  }, [centralUserId]);
+
+  return (
+    profile?.username ??
+    profile?.userName ??
+    profile?.name ??
+    (profile === null ? centralUserId.slice(0, 8) + "…" : null)
+  );
+}
+
+function centralProfileUrl(centralUserId) {
+  const centralRoot = CentralWebHelper.BaseUrl.replace(/\/api$/, "");
+  return centralRoot ? `${centralRoot}/profile?userId=${encodeURIComponent(centralUserId)}` : null;
+}
+
+const ProfileLinkButton = ({ centralUserId }) => {
+  const url = centralProfileUrl(centralUserId);
+  if (!url) return null;
+  return (
+    <Button
+      size="xs"
+      variant="ghost"
+      colorPalette="blue"
+      title="View profile on central server"
+      onClick={(e) => {
+        e.stopPropagation();
+        window.open(url, "_blank", "noopener,noreferrer");
+      }}
+    >
+      <Icon as={FaExternalLinkAlt} />
+    </Button>
+  );
+};
+
 // ─── PlayerRow ────────────────────────────────────────────────────────────────
 
 const PlayerRow = React.memo(({ player, onKick }) => (
@@ -87,25 +148,8 @@ const PlayerRow = React.memo(({ player, onKick }) => (
 
 // ─── UserAccordionItem ────────────────────────────────────────────────────────
 
-const UserAccordionItem = React.memo(({ centralUserId, players, isBanned, onKick, onRemove, onBan, onUnban }) => {
-  const [profile, setProfile] = React.useState(undefined); // undefined = loading, null = failed
-
-  React.useEffect(() => {
-    let alive = true;
-    fetchCentralProfile(centralUserId).then((p) => { if (alive) setProfile(p); });
-    return () => { alive = false; };
-  }, [centralUserId]);
-
-  const username =
-    profile?.username ??
-    profile?.userName ??
-    profile?.name ??
-    (profile === null ? centralUserId.slice(0, 8) + "…" : null);
-
-  const centralRoot = CentralWebHelper.BaseUrl.replace(/\/api$/, "");
-  const profileUrl  = centralRoot
-    ? `${centralRoot}/profile?userId=${encodeURIComponent(centralUserId)}`
-    : null;
+const UserAccordionItem = React.memo(({ centralUserId, players, onKick, onRemove, onBan }) => {
+  const username = useCentralUsername(centralUserId);
 
   const charLabel = `${players.length} character${players.length !== 1 ? "s" : ""}`;
 
@@ -126,26 +170,12 @@ const UserAccordionItem = React.memo(({ centralUserId, players, isBanned, onKick
           </Text>
           <HStack gap={1} mr={1} flexShrink={0}>
             <Badge size="sm" colorPalette="gray">{charLabel}</Badge>
-            {isBanned && <Badge size="sm" colorPalette="red">Banned</Badge>}
           </HStack>
         </Flex>
 
         {/* Action buttons — stop propagation so they don't toggle the accordion */}
         <HStack gap={1} onClick={(e) => e.stopPropagation()} flexShrink={0}>
-          {profileUrl && (
-            <Button
-              size="xs"
-              variant="ghost"
-              colorPalette="blue"
-              title="View profile on central server"
-              onClick={(e) => {
-                e.stopPropagation();
-                window.open(profileUrl, "_blank", "noopener,noreferrer");
-              }}
-            >
-              <Icon as={FaExternalLinkAlt} />
-            </Button>
-          )}
+          <ProfileLinkButton centralUserId={centralUserId} />
           <Button
             size="xs"
             variant="ghost"
@@ -158,33 +188,18 @@ const UserAccordionItem = React.memo(({ centralUserId, players, isBanned, onKick
           >
             <Icon as={FaTrash} />
           </Button>
-          {isBanned ? (
-            <Button
-              size="xs"
-              variant="ghost"
-              colorPalette="green"
-              title="Unban user"
-              onClick={(e) => {
-                e.stopPropagation();
-                onUnban(centralUserId, username);
-              }}
-            >
-              <Icon as={FaLockOpen} />
-            </Button>
-          ) : (
-            <Button
-              size="xs"
-              variant="ghost"
-              colorPalette="red"
-              title="Ban user from this server"
-              onClick={(e) => {
-                e.stopPropagation();
-                onBan(centralUserId, username);
-              }}
-            >
-              <Icon as={FaBan} />
-            </Button>
-          )}
+          <Button
+            size="xs"
+            variant="ghost"
+            colorPalette="red"
+            title="Ban user from this server"
+            onClick={(e) => {
+              e.stopPropagation();
+              onBan(centralUserId, username);
+            }}
+          >
+            <Icon as={FaBan} />
+          </Button>
         </HStack>
 
         <Accordion.ItemIndicator>
@@ -203,27 +218,72 @@ const UserAccordionItem = React.memo(({ centralUserId, players, isBanned, onKick
   );
 });
 
+// ─── BannedUserRow ────────────────────────────────────────────────────────────
+
+const BannedUserRow = React.memo(({ ban, onUnban }) => {
+  const username = useCentralUsername(ban.centralServerUserId);
+  const since = ban.bannedAt ? new Date(ban.bannedAt) : null;
+
+  return (
+    <HStack justify="space-between" py="4px" px="8px" borderRadius="sm" _hover={{ bg: "whiteAlpha.50" }}>
+      <HStack gap={2} minW={0}>
+        <Icon as={FaBan} color="red.400" flexShrink={0} boxSize="12px" />
+        <Text fontSize="sm" fontWeight="medium">
+          {username === null ? <Spinner size="xs" /> : username}
+        </Text>
+        {since && !Number.isNaN(since.getTime()) && (
+          <Text fontSize="xs" color="gray.500">banned {since.toLocaleDateString()}</Text>
+        )}
+      </HStack>
+      <HStack gap={1} flexShrink={0}>
+        <ProfileLinkButton centralUserId={ban.centralServerUserId} />
+        <Button
+          size="xs"
+          variant="ghost"
+          colorPalette="green"
+          title="Unban user"
+          onClick={() => onUnban(ban.centralServerUserId, username)}
+        >
+          <Icon as={FaLockOpen} />
+        </Button>
+      </HStack>
+    </HStack>
+  );
+});
+
 // ─── PlayersTab ───────────────────────────────────────────────────────────────
 
 const PlayersTab = React.memo(() => {
   const [pageData, setPageData] = React.useState(null);
   const [loading,  setLoading]  = React.useState(false);
 
+  const [banned,   setBanned]   = React.useState([]);
+
   const load = React.useCallback(async (page = 1) => {
     setLoading(true);
     try {
-      const result = await WebHelper.getAsync(`user/getplayers?page=${page}`);
+      let result = await WebHelper.getAsync(`user/getplayers?page=${page}`);
+      // The page emptied (its last players were kicked or banned): show the last one left.
+      if (result && !result.data?.length && page > 1 && result.total > 0 && result.count > 0) {
+        const lastPage = Math.ceil(result.total / result.count);
+        if (lastPage < page) result = await WebHelper.getAsync(`user/getplayers?page=${lastPage}`);
+      }
       setPageData(result ?? { page: 1, count: 10, total: 0, data: [] });
     } finally {
       setLoading(false);
     }
   }, []);
 
-  React.useEffect(() => { load(1); }, [load]);
+  // A ban deletes the user's players, so banned users are listed apart (a backend without
+  // the endpoint answers undefined: no list).
+  const loadBanned = React.useCallback(async () => {
+    const result = await WebHelper.getAsync("user/getbannedusers");
+    setBanned(Array.isArray(result) ? result : []);
+  }, []);
+
+  React.useEffect(() => { load(1); loadBanned(); }, [load, loadBanned]);
 
   // Group players by centralServerUserId (preserving first-seen order).
-  // isBanned is taken from the first player in the group — all players for a
-  // banned account share the same ban state.
   const groups = React.useMemo(() => {
     if (!pageData?.data?.length) return [];
     const map = new Map();
@@ -232,58 +292,63 @@ const PlayersTab = React.memo(() => {
       if (!map.has(uid)) map.set(uid, []);
       map.get(uid).push(player);
     }
-    return [...map.entries()].map(([id, players]) => ({
-      id,
-      players,
-      isBanned: Boolean(players[0]?.banned),
-    }));
+    return [...map.entries()].map(([id, players]) => ({ id, players }));
   }, [pageData]);
+
+  // Sends one moderation action. postAsync never throws: it resolves the Response, or
+  // undefined when the server can't be reached, so success is resp.ok. (Checking only for
+  // a throw made every action report success, e.g. unban while it posted to a route the
+  // backend doesn't have.)
+  // The lists reload either way: a failed request may still have changed something (the
+  // backend saves a ban before closing the user's connections, which can fail).
+  const runAction = async (path, body, { done, failed, page }) => {
+    const resp = await WebHelper.postAsync(path, body);
+    if (resp?.ok) {
+      toaster.create({ description: done, type: "success", duration: 4000 });
+    } else {
+      const reason = resp ? await failureReason(resp) : "the server could not be reached";
+      toaster.create({ description: sentence(`${failed}: ${reason}`), type: "error", duration: 6000 });
+    }
+    load((resp?.ok ? page : undefined) ?? pageData?.page ?? 1);
+    loadBanned();
+  };
 
   const handleKick = async (player) => {
     if (!window.confirm(`Kick "${player.name}" from the game?`)) return;
-    try {
-      await WebHelper.postAsync("user/kickplayer", { playerId: player.id });
-      toaster.create({ description: `"${player.name}" kicked.`, type: "success", duration: 4000 });
-      load(pageData?.page ?? 1);
-    } catch {
-      toaster.create({ description: "Failed to kick player.", type: "error", duration: 4000 });
-    }
+    await runAction("user/kickplayer", { playerId: player.id }, {
+      done: `"${player.name}" kicked.`,
+      failed: "Failed to kick player",
+    });
   };
 
   const handleRemove = async (centralUserId, username) => {
     const label = username ?? "this user";
     if (!window.confirm(`Remove "${label}" entirely from this server? All their characters will be deleted.`)) return;
-    try {
-      await WebHelper.postAsync("user/removeuser", { centralUserId });
-      toaster.create({ description: `"${label}" removed from server.`, type: "success", duration: 4000 });
-      load(1);
-    } catch {
-      toaster.create({ description: "Failed to remove user.", type: "error", duration: 4000 });
-    }
+    await runAction("user/removeuser", { centralUserId }, {
+      done: `"${label}" removed from server.`,
+      failed: "Failed to remove user",
+      page: 1,
+    });
   };
 
   const handleBan = async (centralUserId, username) => {
     const label = username ?? "this user";
     if (!window.confirm(`Ban "${label}" from this server?`)) return;
-    try {
-      await WebHelper.postAsync("user/banuser", { centralUserId });
-      toaster.create({ description: `"${label}" banned.`, type: "success", duration: 4000 });
-      load(pageData?.page ?? 1);
-    } catch {
-      toaster.create({ description: "Failed to ban user.", type: "error", duration: 4000 });
-    }
+    await runAction("user/banuser", { centralUserId }, {
+      done: `"${label}" banned.`,
+      failed: "Failed to ban user",
+    });
   };
 
   const handleUnban = async (centralUserId, username) => {
     const label = username ?? "this user";
     if (!window.confirm(`Unban "${label}"?`)) return;
-    try {
-      await WebHelper.postAsync("user/unban", { centralUserId });
-      toaster.create({ description: `"${label}" unbanned.`, type: "success", duration: 4000 });
-      load(pageData?.page ?? 1);
-    } catch {
-      toaster.create({ description: "Failed to unban user.", type: "error", duration: 4000 });
-    }
+    // The backend's route is api/User/unbanuser (UserEndpoints.UnbanUser), next to banuser.
+    // Banned users come from user/getbannedusers: a ban deletes their players.
+    await runAction("user/unbanuser", { centralUserId }, {
+      done: `"${label}" unbanned.`,
+      failed: "Failed to unban user",
+    });
   };
 
   if (loading && !pageData) {
@@ -316,11 +381,9 @@ const PlayersTab = React.memo(() => {
               key={g.id}
               centralUserId={g.id}
               players={g.players}
-              isBanned={g.isBanned}
               onKick={handleKick}
               onRemove={handleRemove}
               onBan={handleBan}
-              onUnban={handleUnban}
             />
           ))}
         </Accordion.Root>
@@ -342,6 +405,19 @@ const PlayersTab = React.memo(() => {
           </HStack>
           <PaginationPageText margin="10px" format="long" />
         </PaginationRoot>
+      )}
+
+      {banned.length > 0 && (
+        <Stack gap={1}>
+          <Text fontSize="sm" fontWeight="semibold" color="gray.300">
+            Banned users ({banned.length})
+          </Text>
+          <Box border="1px solid" borderColor="whiteAlpha.200" borderRadius="md" py={1}>
+            {banned.map((b) => (
+              <BannedUserRow key={b.centralServerUserId} ban={b} onUnban={handleUnban} />
+            ))}
+          </Box>
+        </Stack>
       )}
     </Stack>
   );
