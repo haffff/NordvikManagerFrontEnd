@@ -3,7 +3,7 @@ import { Heading, Separator, Stack, Text } from "@chakra-ui/react";
 import { Switch } from "../../ui/switch";
 import { AiAssistantSettings } from "./AiAssistantSettings";
 import { ConnectAiSettings } from "./ConnectAiSettings";
-import { AI_PLAYERS, LLMS, useAiSwitches } from "./useAiSwitches";
+import { AI_PLAYERS, GAME_CHANGES, LLMS, useAiSwitches } from "./useAiSwitches";
 
 /**
  * The AI tab of Game settings (forGm: the game's AI switches and its /ai assistant to set up)
@@ -34,6 +34,15 @@ export const AiSettingsTab = ({ forGm = false }) => {
           </Switch>
           <Text fontSize="xs" color="fg.muted">
             AI-driven players GMs add in the Players panel. Off: none can be added, and no AI acts as one.
+          </Text>
+          <Switch size="sm" checked={switches.gameChanges} disabled={!switches.loaded || !switches.llms}
+            inputProps={{ "aria-label": "Allow changing the game" }}
+            onCheckedChange={(e) => switches.set(GAME_CHANGES, e.checked)}>
+            Allow changing the game
+          </Switch>
+          <Text fontSize="xs" color="fg.muted">
+            AIs may build and change the game, as far as their player may: tokens, cards, maps, turn order, layouts,
+            actions and settings. Off: they only play (chat, roll, move tokens, end turns, run actions).
           </Text>
         </Stack>
       )}

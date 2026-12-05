@@ -49,6 +49,7 @@ describe('AiSettingsTab', () => {
     expect(await screen.findByLabelText('Answer /ai in this game')).toBeTruthy();
     expect(screen.getByLabelText('Enable LLMs').checked).toBe(true);
     expect(screen.getByLabelText('Enable AI players').checked).toBe(false);
+    expect(screen.getByLabelText('Allow changing the game').checked).toBe(false);
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
     expect(await screen.findByRole('button', { name: 'Make connection' })).toBeTruthy();
   });
@@ -97,6 +98,20 @@ describe('AiSettingsTab', () => {
     await waitFor(() => expect(ClientMediator.sendCommandAsync).toHaveBeenCalledWith('properties', 'UpdateBulk', {
       properties: [{ id: 'p2', name: 'enableAiPlayers', value: 'true', parentId: 'game-1' }],
     }));
+  });
+
+  it('a GM allows changing the game: a new game property', async () => {
+    renderWithProviders(<AiSettingsTab forGm />);
+    const changes = await screen.findByLabelText('Allow changing the game');
+    await waitFor(() => expect(changes.disabled).toBe(false));
+
+    fireEvent.click(changes);
+
+    await waitFor(() => expect(ActiveTransportManager.Send).toHaveBeenCalledWith({
+      command: 'property_add',
+      data: { name: 'allowAiGameChanges', value: 'true', parentId: 'game-1', EntityName: 'GameModel' },
+    }));
+    expect(screen.getByLabelText('Allow changing the game').checked).toBe(true);
   });
 
   it('follows a switch another GM flips', async () => {

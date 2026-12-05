@@ -7,22 +7,24 @@ import UtilityHelper from "../../../helpers/UtilityHelper";
 // AiSwitches): off unless "true", so AI is opt-in per game.
 export const LLMS = "enableLlms";
 export const AI_PLAYERS = "enableAiPlayers";
+export const GAME_CHANGES = "allowAiGameChanges";
+const STATE_KEY = { [LLMS]: "llms", [AI_PLAYERS]: "aiPlayers", [GAME_CHANGES]: "gameChanges" };
 
 const isOn = (props, name) => String(props?.find((p) => p.name === name)?.value ?? "").trim().toLowerCase() === "true";
 
 /**
- * { loaded, llms, aiPlayers, set(name, on) }: the game's AI switches, kept up to date while
+ * { loaded, llms, aiPlayers, gameChanges, set(name, on) }: the game's AI switches, kept up to date while
  * the game changes them. set() writes one as Settings → Game does (GMs only: the server
  * refuses anyone else).
  */
 export const useAiSwitches = () => {
   const gameId = WebHelper.GameId;
-  const [state, setState] = React.useState({ loaded: false, llms: false, aiPlayers: false });
+  const [state, setState] = React.useState({ loaded: false, llms: false, aiPlayers: false, gameChanges: false });
 
   const load = React.useCallback(async () => {
     if (!gameId) return undefined;
     const props = (await WebHelper.getAsync("properties/QueryProperties?parentIds=" + gameId)) ?? [];
-    setState({ loaded: true, llms: isOn(props, LLMS), aiPlayers: isOn(props, AI_PLAYERS) });
+    setState({ loaded: true, llms: isOn(props, LLMS), aiPlayers: isOn(props, AI_PLAYERS), gameChanges: isOn(props, GAME_CHANGES) });
     return props;
   }, [gameId]);
 
@@ -33,14 +35,14 @@ export const useAiSwitches = () => {
     WebSocketManagerInstance?.Subscribe?.(key, (event) => {
       if (!event?.command?.startsWith("property_")) return;
       const name = event.data?.name;
-      if (name === undefined || name === LLMS || name === AI_PLAYERS) load();
+      if (name === undefined || STATE_KEY[name]) load();
     });
     return () => WebSocketManagerInstance?.Unsubscribe?.(key);
   }, [load]);
 
   const set = React.useCallback(async (name, on) => {
     const value = on ? "true" : "false";
-    setState((prev) => ({ ...prev, [name === LLMS ? "llms" : "aiPlayers"]: on }));
+    setState((prev) => ({ ...prev, [STATE_KEY[name]]: on }));
     // Fresh ids: the property may exist from an earlier session.
     const props = (await WebHelper.getAsync("properties/QueryProperties?parentIds=" + gameId)) ?? [];
     const existing = props.find((p) => p.name === name);
