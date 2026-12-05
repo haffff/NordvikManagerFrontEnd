@@ -5,6 +5,7 @@ import { Switch } from "../../ui/switch";
 import { BasePanel } from "../../uiComponents/base/BasePanel";
 import { ActiveWebHelper as WebHelper } from "../../../helpers/transport";
 import ClientMediator from "../../../ClientMediator";
+import { isAvailable, useGameHostInfo } from "../../../host/hostInfo";
 import { toaster } from "../../ui/toaster";
 
 // AssistantAccess on the server; it may come as a number or a name.
@@ -25,6 +26,9 @@ export const AiAssistantPanel = () => {
   const [agents, setAgents] = React.useState([]);
   const [draft, setDraft] = React.useState(null);
   const [busy, setBusy] = React.useState(false);
+  // A game hosted in a browser has no AI provider to set (its "no-ai" limitation); the server-only
+  // agent routes tell the two hosts apart.
+  const onGmServer = isAvailable(useGameHostInfo(), "api/Agent/tokens");
 
   const load = React.useCallback(async () => {
     const value = (await WebHelper.getAsync("assistant/settings")) ?? null;
@@ -45,6 +49,12 @@ export const AiAssistantPanel = () => {
       .catch(() => setAgents([]));
   }, [load]);
 
+  if (!onGmServer)
+    return (
+      <BasePanel>
+        <Text p={3} fontSize="sm">The AI assistant needs a GM server: a game hosted in a browser can't use one.</Text>
+      </BasePanel>
+    );
   if (settings === undefined) return <BasePanel><Text p={3} fontSize="sm">Loading…</Text></BasePanel>;
   if (settings === null || !draft)
     return <BasePanel><Text p={3} fontSize="sm" color="red.300">Couldn't load the AI assistant's settings.</Text></BasePanel>;

@@ -7,10 +7,12 @@ import { AiAssistantPanel } from './AiAssistantPanel';
 import { ActiveWebHelper } from '../../../helpers/transport';
 import ClientMediator from '../../../ClientMediator';
 import { toaster } from '../../ui/toaster';
+import { useGameHostInfo } from '../../../host/hostInfo';
 
 vi.mock('../../../helpers/transport', () => ({
   ActiveWebHelper: { GameId: 'game-1', getAsync: vi.fn(), postAsync: vi.fn() },
 }));
+vi.mock('../../../host/hostInfo', async (original) => ({ ...(await original()), useGameHostInfo: vi.fn() }));
 vi.mock('../../../ClientMediator', () => ({ default: { sendCommandWaitForRegisterAsync: vi.fn() } }));
 vi.mock('@hlorenzi/react-dockable', () => ({ useContentContext: () => ({ setTitle: vi.fn() }) }));
 vi.mock('../../uiComponents/base/BasePanel', () => ({ BasePanel: ({ children }) => <div>{children}</div> }));
@@ -24,6 +26,7 @@ const settings = (overrides = {}) => ({
 describe('AiAssistantPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    useGameHostInfo.mockReturnValue(null);
     ClientMediator.sendCommandWaitForRegisterAsync.mockResolvedValue([
       { id: 'gm', name: 'Gina' }, { id: 'narrator', name: 'Narrator', isAgent: true },
     ]);
@@ -56,6 +59,14 @@ describe('AiAssistantPanel', () => {
 
     expect(await screen.findByText('Every player may ask, 10 questions a day.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
+  it("says a game hosted in a browser can't use it", async () => {
+    useGameHostInfo.mockReturnValue({ kind: 'browser', unavailable: [{ path: 'api/Agent' }] });
+    ActiveWebHelper.getAsync.mockResolvedValue(settings({ serverConfigured: false }));
+    renderWithProviders(<AiAssistantPanel />);
+
+    expect(await screen.findByText(/needs a GM server/)).toBeTruthy();
   });
 
   it('says when the server has no AI provider', async () => {
