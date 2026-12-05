@@ -3,7 +3,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { renderWithProviders } from '../../../setupTests';
-import { AiAssistantPanel } from './AiAssistantPanel';
+import { AiAssistantSettings } from './AiAssistantSettings';
 import { ActiveWebHelper } from '../../../helpers/transport';
 import ClientMediator from '../../../ClientMediator';
 import { toaster } from '../../ui/toaster';
@@ -17,8 +17,6 @@ vi.mock('../../../helpers/transport', () => ({
 }));
 vi.mock('../../../host/hostInfo', async (original) => ({ ...(await original()), useGameHostInfo: vi.fn() }));
 vi.mock('../../../ClientMediator', () => ({ default: { sendCommandWaitForRegisterAsync: vi.fn() } }));
-vi.mock('@hlorenzi/react-dockable', () => ({ useContentContext: () => ({ setTitle: vi.fn() }) }));
-vi.mock('../../uiComponents/base/BasePanel', () => ({ BasePanel: ({ children }) => <div>{children}</div> }));
 vi.mock('../../ui/toaster', () => ({ toaster: { create: vi.fn() } }));
 
 const settings = (overrides = {}) => ({
@@ -26,7 +24,7 @@ const settings = (overrides = {}) => ({
   serverConfigured: true, model: 'gpt-4.1-mini', canEdit: true, ...overrides,
 });
 
-describe('AiAssistantPanel', () => {
+describe('AiAssistantSettings', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useGameHostInfo.mockReturnValue(null);
@@ -39,7 +37,7 @@ describe('AiAssistantPanel', () => {
     const user = userEvent.setup();
     ActiveWebHelper.getAsync.mockResolvedValue(settings());
     ActiveWebHelper.postAsync.mockResolvedValue({ status: 200, body: settings({ enabled: true }) });
-    renderWithProviders(<AiAssistantPanel />);
+    renderWithProviders(<AiAssistantSettings />);
 
     expect(await screen.findByText('Answers with gpt-4.1-mini.')).toBeTruthy();
     await user.click(screen.getByLabelText('Answer /ai in this game'));
@@ -58,7 +56,7 @@ describe('AiAssistantPanel', () => {
 
   it('tells players what the GM chose, without the settings', async () => {
     ActiveWebHelper.getAsync.mockResolvedValue(settings({ enabled: true, access: 'Everyone', dailyLimitPerPlayer: 10, canEdit: false }));
-    renderWithProviders(<AiAssistantPanel />);
+    renderWithProviders(<AiAssistantSettings />);
 
     expect(await screen.findByText('Every player may ask, 10 questions a day.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
@@ -66,7 +64,7 @@ describe('AiAssistantPanel', () => {
 
   it('says when the AI player it spoke as is gone', async () => {
     ActiveWebHelper.getAsync.mockResolvedValue(settings({ actAsPlayerId: 'gone' }));
-    renderWithProviders(<AiAssistantPanel />);
+    renderWithProviders(<AiAssistantSettings />);
 
     const select = await screen.findByLabelText('Speaks as');
     await waitFor(() => expect(select.selectedOptions[0]?.text).toBe('A removed AI player: choose another'));
@@ -75,14 +73,14 @@ describe('AiAssistantPanel', () => {
   it("says a game hosted in a browser can't use it", async () => {
     useGameHostInfo.mockReturnValue({ kind: 'browser', unavailable: [{ path: 'api/Agent' }] });
     ActiveWebHelper.getAsync.mockResolvedValue(settings({ serverConfigured: false }));
-    renderWithProviders(<AiAssistantPanel />);
+    renderWithProviders(<AiAssistantSettings />);
 
     expect(await screen.findByText(/needs a GM server/)).toBeTruthy();
   });
 
   it('says when the server has no AI provider', async () => {
     ActiveWebHelper.getAsync.mockResolvedValue(settings({ serverConfigured: false, model: null }));
-    renderWithProviders(<AiAssistantPanel />);
+    renderWithProviders(<AiAssistantSettings />);
 
     expect(await screen.findByText(/has no AI provider/)).toBeTruthy();
     expect(screen.getByText('Off')).toBeTruthy();
@@ -92,7 +90,7 @@ describe('AiAssistantPanel', () => {
     const user = userEvent.setup();
     ActiveWebHelper.getAsync.mockResolvedValue(settings());
     ActiveWebHelper.postAsync.mockResolvedValue({ status: 400, body: { error: 'Not an AI player of this game.' } });
-    renderWithProviders(<AiAssistantPanel />);
+    renderWithProviders(<AiAssistantSettings />);
 
     await user.click(await screen.findByRole('button', { name: 'Save' }));
 
