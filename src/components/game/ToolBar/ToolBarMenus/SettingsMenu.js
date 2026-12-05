@@ -3,6 +3,7 @@ import GameSettingsPanel from '../../settings/GameSettingsPanel';
 import PlayerSettingsPanel from '../../settings/PlayerSettingsPanel';
 import KeyboardShortcutsPanel from '../../settings/KeyboardShortcutsPanel';
 import ConnectAiPanel from '../../settings/ConnectAiPanel';
+import AiAssistantPanel from '../../settings/AiAssistantPanel';
 import { isAvailable, useGameHostInfo } from '../../../../host/hostInfo';
 import { FaRobot } from '@react-icons/all-files/fa/FaRobot';
 import CreateDropDownButton from '../../../uiComponents/base/DDItems/SpecialButtons/CreateDropDownButton';
@@ -21,6 +22,7 @@ export const SettingsMenu = ({ Dockable,
             <CreateDropDownButton requiresEdit width={150} name={"Game"} icon={<FaWrench />} state={state} element={<GameSettingsPanel />} />
             <CreateDropDownButton width={150} name={"Player"} icon={<FaUser />} state={state} element={<PlayerSettingsPanel />} />
             <CreateDropDownButton width={150} name={"Keyboard Shortcuts"} icon={<FaKeyboard />} state={state} element={<KeyboardShortcutsPanel />} />
+            <CreateDropDownButton width={150} name={"AI assistant"} icon={<FaRobot />} state={state} element={<AiAssistantPanel />} />
             {/* Your own AI app over the GM server's MCP endpoint: not on a game hosted in a browser. */}
             {isAvailable(hostInfo, "api/Agent/tokens") && (
                 <CreateDropDownButton width={150} name={"Connect an AI"} icon={<FaRobot />} state={state} element={<ConnectAiPanel />} />

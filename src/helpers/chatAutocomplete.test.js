@@ -13,7 +13,7 @@ const labels = (text) => suggest(text).map((s) => s.label);
 
 describe('getChatSuggestions', () => {
   it('lists every chat command for a bare "/"', () => {
-    expect(labels('/')).toEqual(['/r', '/gr', '/w', '/gm', '/help', '/c']);
+    expect(labels('/')).toEqual(['/r', '/gr', '/w', '/gm', '/ai', '/ai!', '/help', '/c']);
     expect(suggest('/')[0].description).toBeTruthy();
   });
 
