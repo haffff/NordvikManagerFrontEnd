@@ -53,6 +53,21 @@ async function fetchCentralProfile(centralUserId) {
   return _profileCache[centralUserId];
 }
 
+// Why a moderation request failed: the server's own message if it sent one
+// ({ error } or { message }), else its status.
+async function failureReason(resp) {
+  try {
+    const body = await resp.json();
+    const message = body?.error ?? body?.message;
+    if (typeof message === "string" && message.trim()) return message.trim().replace(/\.$/, "");
+  } catch {
+    // not JSON
+  }
+  if (resp.status === 403) return "you are not allowed to do this";
+  if (resp.status === 404) return "the server does not know this action or user";
+  return `the server answered ${resp.status}`;
+}
+
 // ─── PlayerRow ────────────────────────────────────────────────────────────────
 
 const PlayerRow = React.memo(({ player, onKick }) => (
@@ -239,51 +254,56 @@ const PlayersTab = React.memo(() => {
     }));
   }, [pageData]);
 
+  // Sends one moderation action. postAsync never throws: it resolves the Response, or
+  // undefined when the server can't be reached, so success is resp.ok. (Checking only for
+  // a throw made every action report success, e.g. unban while it posted to a route the
+  // backend doesn't have.)
+  const runAction = async (path, body, { done, failed, page }) => {
+    const resp = await WebHelper.postAsync(path, body);
+    if (resp?.ok) {
+      toaster.create({ description: done, type: "success", duration: 4000 });
+      load(page ?? pageData?.page ?? 1);
+      return;
+    }
+    const reason = resp ? await failureReason(resp) : "the server could not be reached";
+    toaster.create({ description: `${failed}: ${reason}.`, type: "error", duration: 6000 });
+  };
+
   const handleKick = async (player) => {
     if (!window.confirm(`Kick "${player.name}" from the game?`)) return;
-    try {
-      await WebHelper.postAsync("user/kickplayer", { playerId: player.id });
-      toaster.create({ description: `"${player.name}" kicked.`, type: "success", duration: 4000 });
-      load(pageData?.page ?? 1);
-    } catch {
-      toaster.create({ description: "Failed to kick player.", type: "error", duration: 4000 });
-    }
+    await runAction("user/kickplayer", { playerId: player.id }, {
+      done: `"${player.name}" kicked.`,
+      failed: "Failed to kick player",
+    });
   };
 
   const handleRemove = async (centralUserId, username) => {
     const label = username ?? "this user";
     if (!window.confirm(`Remove "${label}" entirely from this server? All their characters will be deleted.`)) return;
-    try {
-      await WebHelper.postAsync("user/removeuser", { centralUserId });
-      toaster.create({ description: `"${label}" removed from server.`, type: "success", duration: 4000 });
-      load(1);
-    } catch {
-      toaster.create({ description: "Failed to remove user.", type: "error", duration: 4000 });
-    }
+    await runAction("user/removeuser", { centralUserId }, {
+      done: `"${label}" removed from server.`,
+      failed: "Failed to remove user",
+      page: 1,
+    });
   };
 
   const handleBan = async (centralUserId, username) => {
     const label = username ?? "this user";
     if (!window.confirm(`Ban "${label}" from this server?`)) return;
-    try {
-      await WebHelper.postAsync("user/banuser", { centralUserId });
-      toaster.create({ description: `"${label}" banned.`, type: "success", duration: 4000 });
-      load(pageData?.page ?? 1);
-    } catch {
-      toaster.create({ description: "Failed to ban user.", type: "error", duration: 4000 });
-    }
+    await runAction("user/banuser", { centralUserId }, {
+      done: `"${label}" banned.`,
+      failed: "Failed to ban user",
+    });
   };
 
   const handleUnban = async (centralUserId, username) => {
     const label = username ?? "this user";
     if (!window.confirm(`Unban "${label}"?`)) return;
-    try {
-      await WebHelper.postAsync("user/unban", { centralUserId });
-      toaster.create({ description: `"${label}" unbanned.`, type: "success", duration: 4000 });
-      load(pageData?.page ?? 1);
-    } catch {
-      toaster.create({ description: "Failed to unban user.", type: "error", duration: 4000 });
-    }
+    // The backend's route is api/User/unbanuser (UserEndpoints.UnbanUser), next to banuser.
+    await runAction("user/unbanuser", { centralUserId }, {
+      done: `"${label}" unbanned.`,
+      failed: "Failed to unban user",
+    });
   };
 
   if (loading && !pageData) {
