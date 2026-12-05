@@ -1,8 +1,6 @@
 import * as React from "react";
-import * as Dockable from "@hlorenzi/react-dockable";
 import { Badge, Box, Button, Code, Flex, Heading, Input, NativeSelect, Separator, Stack, Tabs, Text } from "@chakra-ui/react";
 import { FaCopy } from "@react-icons/all-files/fa/FaCopy";
-import { BasePanel } from "../../uiComponents/base/BasePanel";
 import { ActiveWebHelper as WebHelper } from "../../../helpers/transport";
 import { isAvailable, useGameHostInfo } from "../../../host/hostInfo";
 import { toaster } from "../../ui/toaster";
@@ -62,10 +60,7 @@ const NewConnection = ({ created, url, onDone }) => (
  * or as an AI player you may drive, through the GM server's MCP endpoint, and can do exactly
  * what that player may. Only on a GM server: a game hosted in a browser can't take connections.
  */
-export const ConnectAiPanel = () => {
-  const ctx = Dockable.useContentContext();
-  ctx.setTitle("Connect an AI");
-
+export const ConnectAiSettings = () => {
   const hostInfo = useGameHostInfo();
   const available = isAvailable(hostInfo, "api/Agent/tokens");
 
@@ -134,17 +129,17 @@ export const ConnectAiPanel = () => {
 
   if (!available) {
     return (
-      <BasePanel>
-        <Text p={3} fontSize="sm">
+      <Box>
+        <Text fontSize="sm">
           Connecting your own AI app needs a GM server: this game is hosted in a browser, which can't take connections from other apps.
         </Text>
-      </BasePanel>
+      </Box>
     );
   }
 
   return (
-    <BasePanel>
-      <Stack gap={3} p={3} overflowY="auto" height="100%" className="nm_connectAi">
+    <Box>
+      <Stack gap={3} className="nm_connectAi">
         <Text fontSize="sm">
           Let your own AI app (Claude, Copilot in VS Code, Cursor) play in this game as you, or as an AI player the GM
           added. It can do only what that player may, and what it posts in chat is marked <Badge colorPalette="purple" size="xs">AI</Badge>.
@@ -212,8 +207,8 @@ export const ConnectAiPanel = () => {
           </Stack>
         )}
       </Stack>
-    </BasePanel>
+    </Box>
   );
 };
 
-export default ConnectAiPanel;
+export default ConnectAiSettings;

@@ -1,8 +1,6 @@
 import * as React from "react";
-import * as Dockable from "@hlorenzi/react-dockable";
-import { Badge, Button, Code, Flex, Heading, Input, NativeSelect, Stack, Text } from "@chakra-ui/react";
+import { Badge, Box, Button, Code, Flex, Heading, Input, NativeSelect, Stack, Text } from "@chakra-ui/react";
 import { Switch } from "../../ui/switch";
-import { BasePanel } from "../../uiComponents/base/BasePanel";
 import { ActiveWebHelper as WebHelper } from "../../../helpers/transport";
 import ClientMediator from "../../../ClientMediator";
 import { isAvailable, useGameHostInfo } from "../../../host/hostInfo";
@@ -16,12 +14,9 @@ const accessOf = (value) => (value === EVERYONE || value === "Everyone" ? EVERYO
 /**
  * The game's AI assistant (/ai in chat): whether it answers, who may ask, how often, and which AI
  * player it speaks as. The AI provider is the server owner's (Application Settings → Server);
- * every player sees whether /ai works here, GMs change it.
+ * every player sees whether /ai works here, GMs change it (in Game settings; readOnly elsewhere).
  */
-export const AiAssistantPanel = () => {
-  const ctx = Dockable.useContentContext();
-  ctx.setTitle("AI assistant");
-
+export const AiAssistantSettings = ({ readOnly = false }) => {
   const [settings, setSettings] = React.useState(undefined);
   const [agents, setAgents] = React.useState(null); // null until loaded
   const [draft, setDraft] = React.useState(null);
@@ -51,15 +46,15 @@ export const AiAssistantPanel = () => {
 
   if (!onGmServer)
     return (
-      <BasePanel>
-        <Text p={3} fontSize="sm">The AI assistant needs a GM server: a game hosted in a browser can't use one.</Text>
-      </BasePanel>
+      <Box>
+        <Text fontSize="sm">The AI assistant needs a GM server: a game hosted in a browser can't use one.</Text>
+      </Box>
     );
-  if (settings === undefined) return <BasePanel><Text p={3} fontSize="sm">Loading…</Text></BasePanel>;
+  if (settings === undefined) return <Box><Text fontSize="sm">Loading…</Text></Box>;
   if (settings === null || !draft)
-    return <BasePanel><Text p={3} fontSize="sm" color="red.300">Couldn't load the AI assistant's settings.</Text></BasePanel>;
+    return <Box><Text fontSize="sm" color="red.300">Couldn't load the AI assistant's settings.</Text></Box>;
 
-  const canEdit = Boolean(settings.canEdit);
+  const canEdit = Boolean(settings.canEdit) && !readOnly;
   const validLimit = /^\d{1,4}$/.test(draft.dailyLimitPerPlayer.trim()) && Number(draft.dailyLimitPerPlayer) <= 1000;
   const set = (patch) => setDraft((d) => ({ ...d, ...patch }));
 
@@ -89,8 +84,8 @@ export const AiAssistantPanel = () => {
   const works = settings.serverConfigured && settings.enabled;
 
   return (
-    <BasePanel>
-      <Stack gap={3} p={3} overflowY="auto" height="100%" className="nm_aiAssistant">
+    <Box>
+      <Stack gap={3} className="nm_aiAssistant">
         <Text fontSize="sm">
           Ask the AI in chat: <Code>/ai who's next in turn order?</Code> answers you and the GMs, <Code>/ai!</Code> answers
           everyone. It looks at the game and can act in it, with the rights of the player it speaks as; what it posts
@@ -153,11 +148,12 @@ export const AiAssistantPanel = () => {
                 ? `Every player may ask${settings.dailyLimitPerPlayer ? `, ${settings.dailyLimitPerPlayer} questions a day` : ""}.`
                 : "Only the GMs may ask."
               : "The GM hasn't turned it on in this game."}
+            {settings.canEdit && " You change this in Game settings → AI."}
           </Text>
         )}
       </Stack>
-    </BasePanel>
+    </Box>
   );
 };
 
-export default AiAssistantPanel;
+export default AiAssistantSettings;
