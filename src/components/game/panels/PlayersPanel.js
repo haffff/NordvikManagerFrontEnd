@@ -16,6 +16,7 @@ import CommandFactory from "../../BattleMap/Factories/CommandFactory";
 import { BasePanel } from "../../uiComponents/base/BasePanel";
 import { useDimensions } from "../../uiComponents/hooks/useDimensions";
 import { usePermissions } from "../../../contexts/PermissionsContext";
+import { AddAiPlayerForm } from "./AddAiPlayerForm";
 
 // ─── Online indicator dot ─────────────────────────────────────────────────────
 
@@ -33,8 +34,9 @@ const OnlineDot = ({ isConnected }) => (
 
 // ─── Single player row ────────────────────────────────────────────────────────
 
-const PlayerRow = React.memo(({ entry, isAdmin, isCurrentPlayer, isOwner, horizontal, compact }) => {
+const PlayerRow = React.memo(({ entry, isAdmin, isCurrentPlayer, isOwner, horizontal, compact, driverName }) => {
   const { player, isConnected } = entry;
+  const isAgent = Boolean(player.isAgent);
   const name = player.name ?? player.Name ?? "Unknown";
   const isSystem = player.system ?? player.System ?? false;
 
@@ -55,12 +57,14 @@ const PlayerRow = React.memo(({ entry, isAdmin, isCurrentPlayer, isOwner, horizo
       isSelected={isCurrentPlayer}
       flexProps={{ direction: horizontal ? "row" : "column", align: "center", gap: 2 }}
     >
-      {/* Avatar with online indicator overlay */}
+      {/* Avatar with online indicator overlay (an AI player has no browser to be online in) */}
       <Box position="relative" flexShrink={0}>
         <PlayerAvatar player={player} size={compact ? 28 : 40} />
-        <Box position="absolute" bottom="1px" right="1px">
-          <OnlineDot isConnected={isConnected} />
-        </Box>
+        {!isAgent && (
+          <Box position="absolute" bottom="1px" right="1px">
+            <OnlineDot isConnected={isConnected} />
+          </Box>
+        )}
       </Box>
 
       {/* Name + badges */}
@@ -76,6 +80,13 @@ const PlayerRow = React.memo(({ entry, isAdmin, isCurrentPlayer, isOwner, horizo
             <Badge colorPalette="yellow" variant="subtle" fontSize="2xs" width="fit-content">
               GM
             </Badge>
+          )}
+          {isAgent && (
+            <Tooltip content={driverName ? `AI player: GMs and ${driverName} can connect an AI as it` : "AI player: GMs can connect an AI as it"}>
+              <Badge className="nm_aiPlayerBadge" colorPalette="purple" variant="subtle" fontSize="2xs" width="fit-content">
+                AI
+              </Badge>
+            </Tooltip>
           )}
         </Flex>
       )}
@@ -109,8 +120,9 @@ const buildEntries = (allPlayers, connectedPlayers) => {
   return (allPlayers ?? [])
     .map((p) => ({ player: p, isConnected: connectedIds.has(p.id ?? p.Id) }))
     .sort((a, b) => {
-      // connected first, then by name
+      // connected first, AI players last, then by name
       if (a.isConnected !== b.isConnected) return a.isConnected ? -1 : 1;
+      if (Boolean(a.player.isAgent) !== Boolean(b.player.isAgent)) return a.player.isAgent ? 1 : -1;
       const na = a.player.name ?? a.player.Name ?? "";
       const nb = b.player.name ?? b.player.Name ?? "";
       return na.localeCompare(nb);
@@ -180,10 +192,14 @@ export const PlayersPanel = () => {
       <DList>
         {entries.map((entry) => {
           const pid = entry.player.id ?? entry.player.Id;
+          const driver = entry.player.agentOwnerPlayerId
+            ? entries.find((e) => (e.player.id ?? e.player.Id) === entry.player.agentOwnerPlayerId)
+            : null;
           return (
             <PlayerRow
               key={pid}
               entry={entry}
+              driverName={driver?.player.name}
               isAdmin={isAdmin}
               isCurrentPlayer={pid === currentPlayerId}
               isOwner={(pid === ownerId)}
@@ -193,6 +209,11 @@ export const PlayersPanel = () => {
           );
         })}
       </DList>
+      {isAdmin && !compact && (
+        <AddAiPlayerForm
+          humans={entries.map((e) => e.player).filter((p) => !p.isAgent && !(p.system ?? p.System))}
+        />
+      )}
     </BasePanel>
   );
 };

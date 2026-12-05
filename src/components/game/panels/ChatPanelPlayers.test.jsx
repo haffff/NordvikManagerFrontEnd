@@ -59,4 +59,25 @@ describe('ChatPanel senders', () => {
     expect(await screen.findByText('Game Master')).toBeTruthy();
     expect(screen.queryByText('[Unknown]')).toBeNull();
   });
+
+  it('marks what an AI sent, and what an AI player sent, but not the rest', async () => {
+    const players = [{ id: 'gm', name: 'Game Master' }, { id: 'me', name: 'playertest' }, { id: 'bot', name: 'Familiar', isAgent: true }];
+    game.players = players;
+    game.events = [];
+    game.chat = deferred();
+    render(<Provider><ChatPanel /></Provider>);
+
+    await act(async () => {
+      game.chat.resolve([
+        { id: 'm1', playerId: 'gm', data: 'typed by the GM', created: '2026-12-05T10:00:00Z' },
+        { id: 'm2', playerId: 'gm', data: 'sent by the GM AI', viaAgent: true, created: '2026-12-05T10:01:00Z' },
+        { id: 'm3', playerId: 'bot', data: 'the familiar speaks', created: '2026-12-05T10:02:00Z' },
+      ]);
+    });
+
+    await screen.findByText('the familiar speaks');
+    // The GM's run is split where their AI took over: two sender rows, one marked.
+    expect(screen.getAllByText('Game Master')).toHaveLength(2);
+    expect(screen.getAllByText('AI')).toHaveLength(2);
+  });
 });

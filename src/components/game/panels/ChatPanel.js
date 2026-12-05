@@ -1,5 +1,6 @@
 import * as React from "react";
 import {
+  Badge,
   Box,
   Flex,
   Icon,
@@ -284,8 +285,11 @@ function useCommandAutocomplete(message, setMessage, textareaRef, players, meId)
 const ChatBubble = React.memo(({ item, nextItem, players, currentPlayerId, gmId, onWhisper }) => {
   const player     = players.find((y) => y.id === item.playerId);
   const isSelf     = player !== undefined && player.id === currentPlayerId;
-  // Rolls (templates) always say whose they are.
-  const showSender = Boolean(item.isTemplate) || item.playerId !== nextItem?.playerId;
+  // Sent by an AI: a tool call (MCP, the assistant) or an AI player. The server sets viaAgent.
+  const byAi       = Boolean(item.viaAgent || player?.isAgent);
+  // Rolls (templates) always say whose they are, and a run ends where an AI takes over (or stops).
+  const showSender = Boolean(item.isTemplate) || item.playerId !== nextItem?.playerId
+    || byAi !== Boolean(nextItem?.viaAgent || player?.isAgent);
   // Whisper / GM roll — seen only by the sender, the recipient and the GM.
   const privacy    = describePrivacy(item, { players, meId: currentPlayerId, gmId });
 
@@ -336,6 +340,11 @@ const ChatBubble = React.memo(({ item, nextItem, players, currentPlayerId, gmId,
             <Text fontSize="11px" color={TEXT_MUTED} fontStyle="italic">
               {player?.name ?? "[Unknown]"}
             </Text>
+          )}
+          {byAi && (
+            <Tooltip content={player?.isAgent ? "An AI player" : `Sent by ${player?.name ?? "this player"}'s AI`}>
+              <Badge className="nm_chatAiBadge" colorPalette="purple" variant="subtle" size="xs">AI</Badge>
+            </Tooltip>
           )}
         </Flex>
       )}

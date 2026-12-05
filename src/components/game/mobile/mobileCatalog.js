@@ -29,6 +29,8 @@ import SoundboardPanel from "../panels/SoundboardPanel";
 import AdminPlayersPanel from "../panels/AdminPlayersPanel";
 import GameSettingsPanel from "../settings/GameSettingsPanel";
 import PlayerSettingsPanel from "../settings/PlayerSettingsPanel";
+import ConnectAiPanel from "../settings/ConnectAiPanel";
+import { FaRobot } from "@react-icons/all-files/fa/FaRobot";
 import AddonsManagePanel from "../panels/Addons/AddonsManagePanel";
 import CustomViewsPanel from "../panels/Addons/CustomViewsPanel";
 import TemplatesPanel from "../panels/Addons/TemplatesPanel";
@@ -77,6 +79,7 @@ export const MOBILE_SECTIONS = [
     name: "Settings",
     entries: [
       { key: "PlayerSettingsPanel", name: "Player settings", icon: FaUser, create: () => <PlayerSettingsPanel /> },
+      { key: "ConnectAiPanel", name: "Connect an AI", icon: FaRobot, create: () => <ConnectAiPanel /> },
     ],
   },
 ];

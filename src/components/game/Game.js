@@ -243,6 +243,7 @@ export const Game = ({ gameID, onExit, centralSessionId, onAuthFailure }) => {
         commandPrefix={"settings"}
       />
       <Subscribable onMessage={eventHandlers.HandlePlayers} commandPrefix={"player"} />
+      <Subscribable onMessage={eventHandlers.HandlePlayers} commandPrefix={"agent_player"} />
       <Subscribable onMessage={eventHandlers.HandleError} commandPrefix={"error"} />
       <Subscribable onMessage={eventHandlers.HandleShowPanel} commandPrefix={"show_panel"} />
       <Subscribable onMessage={eventHandlers.HandleShowCard} commandPrefix={"show_card"} />
