@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Stack, Heading, Input, Button } from '@chakra-ui/react';
+import { Stack, Heading, Input, Button, Link } from '@chakra-ui/react';
 import CentralWebHelper from '../../helpers/CentralWebHelper';
 import TokenStore from '../../helpers/TokenStore';
 import UtilityHelper from '../../helpers/UtilityHelper';
@@ -9,6 +9,18 @@ export const PlayerLoginPanel = ({ OnSuccess, onRegister }) => {
   const [form, setForm] = React.useState({});
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState(false);
+  // Central's account page offers "Forgot your password?" when it can mail a reset link.
+  const [passwordRecovery, setPasswordRecovery] = React.useState(false);
+
+  React.useEffect(() => {
+    let alive = true;
+    CentralWebHelper.getAsync('meta').then((meta) => {
+      if (alive) setPasswordRecovery(meta?.passwordRecovery === true);
+    });
+    return () => { alive = false; };
+  }, []);
+
+  const profileUrl = `${CentralWebHelper.BaseUrl.replace(/\/api$/, '')}/profile`;
 
   const onSubmit = () => {
     setLoading(true);
@@ -57,6 +69,12 @@ export const PlayerLoginPanel = ({ OnSuccess, onRegister }) => {
         <Button variant="outline" loading={loading} onClick={onSubmit}>
           Login
         </Button>
+
+        {passwordRecovery && (
+          <Link href={profileUrl} target="_blank" rel="noopener noreferrer" fontSize="sm" alignSelf="center">
+            Forgot your password?
+          </Link>
+        )}
 
         {onRegister && (
           <Button variant="ghost" size="sm" onClick={onRegister}>
