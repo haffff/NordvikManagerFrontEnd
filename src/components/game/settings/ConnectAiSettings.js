@@ -1,10 +1,12 @@
 import * as React from "react";
 import { Badge, Box, Button, Code, Field, Flex, Input, NativeSelect, Stack, Tabs, Text } from "@chakra-ui/react";
 import { FaCopy } from "@react-icons/all-files/fa/FaCopy";
+import { FaDownload } from "@react-icons/all-files/fa/FaDownload";
 import { ActiveWebHelper as WebHelper } from "../../../helpers/transport";
 import { isAvailable, useGameHostInfo } from "../../../host/hostInfo";
 import { toaster } from "../../ui/toaster";
 import { AI_APPS, mcpUrlOf } from "./aiConnectionSnippets";
+import { downloadClaudeDesktopExtension } from "./claudeDesktop/claudeDesktopExtension";
 import { SettingCard, SettingsActions, SettingsGroup, SettingsNotice } from "./SettingsLayout";
 import { hiddenForYou, useMcpAccess } from "./useMcpAccess";
 
@@ -35,6 +37,25 @@ const CopyBlock = ({ text, label }) => (
   </Box>
 );
 
+/** One click for Claude Desktop: an extension to open, which asks for the token. */
+const ClaudeDesktopSetup = ({ app, created, url }) => (
+  <Stack gap={2}>
+    <Button size="xs" alignSelf="flex-start" colorPalette="blue" onClick={() => downloadClaudeDesktopExtension(url, created.info)}>
+      <FaDownload /> Download for Claude Desktop
+    </Button>
+    <Box as="ol" fontSize="xs" pl={5} style={{ listStyle: "decimal" }}>
+      <li>Open the downloaded file (double-click it, or drag it onto Claude Desktop) and choose Install.</li>
+      <li>When Claude asks for the connection token, paste the token above.</li>
+      <li>Start a new chat: the game's tools are there. Nothing else to install.</li>
+    </Box>
+    <details>
+      <summary style={{ cursor: "pointer", fontSize: "var(--chakra-font-sizes-xs)" }}>Or set it up by hand</summary>
+      <Text fontSize="xs" my={1}>{app.where}</Text>
+      <CopyBlock text={app.snippet(url, created.token)} label={`Copy ${app.name} setup`} />
+    </details>
+  </Stack>
+);
+
 /** The token just made, once, with each AI app's setup. */
 const NewConnection = ({ created, url, onDone }) => (
   <Stack gap={2} className="nm_aiNewToken">
@@ -48,8 +69,14 @@ const NewConnection = ({ created, url, onDone }) => (
       </Tabs.List>
       {AI_APPS.map((app) => (
         <Tabs.Content key={app.id} value={app.id}>
-          <Text fontSize="xs" mb={1}>{app.where}</Text>
-          <CopyBlock text={app.snippet(url, created.token)} label={`Copy ${app.name} setup`} />
+          {app.id === "claude-desktop" ? (
+            <ClaudeDesktopSetup app={app} created={created} url={url} />
+          ) : (
+            <>
+              <Text fontSize="xs" mb={1}>{app.where}</Text>
+              <CopyBlock text={app.snippet(url, created.token)} label={`Copy ${app.name} setup`} />
+            </>
+          )}
         </Tabs.Content>
       ))}
     </Tabs.Root>
