@@ -68,7 +68,8 @@ describe('AiSettingsTab', () => {
     gameProperties = [];
     renderWithProviders(<AiSettingsTab />);
 
-    expect(await screen.findByText(/AI is off in this game. A GM turns it on/)).toBeTruthy();
+    expect(await screen.findByText('AI is off in this game')).toBeTruthy();
+    expect(screen.getByText(/A GM turns it on/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Make connection' })).toBeNull();
     expect(screen.queryByText(/AI assistant/)).toBeNull();
   });
@@ -122,7 +123,7 @@ describe('AiSettingsTab', () => {
     gameProperties = [{ id: 'p1', name: 'enableLlms', value: 'false', parentId: 'game-1' }];
     onMessage({ command: 'property_update', data: { name: 'enableLlms', value: 'false' } });
 
-    expect(await screen.findByText('AI is off in this game.')).toBeTruthy();
+    expect(await screen.findByText(/Turn on Enable LLMs to set up/)).toBeTruthy();
     expect(screen.queryByLabelText('Answer /ai in this game')).toBeNull();
   });
 });

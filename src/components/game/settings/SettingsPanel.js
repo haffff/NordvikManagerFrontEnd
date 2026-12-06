@@ -3,18 +3,14 @@ import {
   Box,
   Textarea,
   Flex,
-  Card,
   Input,
   Field,
   HStack,
   Button,
-  Heading,
   For,
-  FieldErrorText,
   createListCollection,
   Stack,
   Text,
-  Separator,
 } from "@chakra-ui/react";
 import {
   SelectRoot,
@@ -27,7 +23,7 @@ import { Switch } from "../../ui/switch";
 import { NumberInputField, NumberInputRoot } from "../../ui/number-input";
 import { ActiveWebHelper as WebHelper } from "../../../helpers/transport";
 import { BasePanel } from "../../uiComponents/base/BasePanel";
-import { HelpIcon } from "../../uiComponents/base/HelpIcon";
+import { SettingFieldCard, SettingsGroup } from "./SettingsLayout";
 import DynamicIconChooser from "../../uiComponents/icons/DynamicIconChooser";
 import { MaterialChooser } from "../../uiComponents/MaterialChooser";
 import { PlayerChooser } from "../../uiComponents/PlayerChooser";
@@ -35,40 +31,7 @@ import { SearchInput } from "../../uiComponents/SearchInput";
 import { DColorPicker } from "../../uiComponents/settingsComponents/ColorPicker";
 import ResourceImage from "../../uiComponents/ResourceImage";
 
-// ─── Field card wrapper ────────────────────────────────────────────────────────
-
-const SettingFieldCard = ({ fieldKey, editable, disabled, validationError, children }) => (
-  <Card.Root
-    key={fieldKey}
-    data-testid={`setting-card-${fieldKey}`}
-    style={{
-      // Game themes set these (a light theme would show grey boxes otherwise).
-      backgroundColor: "var(--nordvik-surface-card, rgba(40,40,40,0.5))",
-      color: "var(--nordvik-text-color, white)",
-      opacity: disabled ? 0.5 : 1,
-      transition: "opacity 0.15s ease",
-    }}
-    variant="outline"
-    padding={3}
-    margin={1}
-    size="sm"
-  >
-    <Field.Root invalid={!!validationError} required={editable.required}>
-      <Field.Label fontWeight="medium" fontSize="sm" color="gray.200">
-        {editable.label}
-        <Field.RequiredIndicator />
-        <HelpIcon text={editable.toolTip} docUrl={editable.docUrl} />
-      </Field.Label>
-      {validationError && (
-        <FieldErrorText fontSize="xs">
-          <Field.ErrorIcon boxSize="14px" />
-          {validationError}
-        </FieldErrorText>
-      )}
-      {children}
-    </Field.Root>
-  </Card.Root>
-);
+export { SettingFieldCard, SettingCard, SettingsGroup, SettingsColumn, SettingsActions } from "./SettingsLayout";
 
 // ─── Segmented choice ──────────────────────────────────────────────────────────
 
@@ -391,15 +354,9 @@ export const SettingsPanel = ({
 
         {/* Named category groups */}
         {namedGroups.map(([groupName, items]) => (
-          <Stack key={groupName} gap={0} mt={2}>
-            <HStack px={3} py={1} gap={2}>
-              <Heading size="sm" color="gray.300" whiteSpace="nowrap">
-                {groupName}
-              </Heading>
-              <Separator flex="1" borderColor="whiteAlpha.200" />
-            </HStack>
+          <SettingsGroup key={groupName} title={groupName}>
             {items.map(renderField)}
-          </Stack>
+          </SettingsGroup>
         ))}
       </Flex>
 

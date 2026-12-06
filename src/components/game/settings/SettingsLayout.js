@@ -1,0 +1,82 @@
+import * as React from "react";
+import { Card, Field, FieldErrorText, Flex, HStack, Heading, Separator, Stack } from "@chakra-ui/react";
+import { HelpIcon } from "../../uiComponents/base/HelpIcon";
+
+// The look of every settings tab: titled groups (SettingsGroup) of cards, one setting each
+// (SettingFieldCard / SettingCard), in a scrolling column (SettingsColumn), with buttons below
+// (SettingsActions). SettingsPanel builds its tabs from these; hand-built tabs (the AI tab) use
+// them directly. Kept free of the inputs, so using them pulls in nothing else.
+
+// ─── Field card wrapper ────────────────────────────────────────────────────────
+
+// One setting in its own card: its label (with ⓘ help: editable.toolTip, editable.docUrl), then
+// its control. Settings built by hand (the AI tab) use it too, so every settings tab looks alike.
+export const SettingFieldCard = ({ fieldKey, editable, disabled, validationError, children }) => (
+  <Card.Root
+    key={fieldKey}
+    data-testid={`setting-card-${fieldKey}`}
+    style={{
+      // Game themes set these (a light theme would show grey boxes otherwise).
+      backgroundColor: "var(--nordvik-surface-card, rgba(40,40,40,0.5))",
+      color: "var(--nordvik-text-color, white)",
+      opacity: disabled ? 0.5 : 1,
+      transition: "opacity 0.15s ease",
+    }}
+    variant="outline"
+    padding={3}
+    margin={1}
+    size="sm"
+  >
+    <Field.Root invalid={!!validationError} required={editable.required}>
+      <Field.Label fontWeight="medium" fontSize="sm" color="gray.200">
+        {editable.label}
+        <Field.RequiredIndicator />
+        <HelpIcon text={editable.toolTip} docUrl={editable.docUrl} />
+      </Field.Label>
+      {validationError && (
+        <FieldErrorText fontSize="xs">
+          <Field.ErrorIcon boxSize="14px" />
+          {validationError}
+        </FieldErrorText>
+      )}
+      {children}
+    </Field.Root>
+  </Card.Root>
+);
+
+// The same card for a setting built by hand: <SettingCard id label help docUrl>control</SettingCard>.
+// A note under the control: <Field.HelperText> (it's inside the card's Field).
+export const SettingCard = ({ id, label, help, docUrl, disabled, error, children }) => (
+  <SettingFieldCard fieldKey={id} editable={{ label, toolTip: help, docUrl }} disabled={disabled} validationError={error}>
+    {children}
+  </SettingFieldCard>
+);
+
+// The column the cards of a hand-built settings tab sit in, as SettingsPanel's.
+export const SettingsColumn = ({ children, ...props }) => (
+  <Flex overflowY="auto" overflowX="hidden" direction="column" flex="1" width="100%" height="100%" pb={2} gap={1} {...props}>
+    {children}
+  </Flex>
+);
+
+// A row of buttons under a group's cards (its Save), as SettingsPanel's footer.
+export const SettingsActions = ({ children }) => (
+  <HStack gap={2} px={2} pt={2} mt={1} borderTop="1px solid" borderColor="whiteAlpha.100">
+    {children}
+  </HStack>
+);
+
+// ─── Group of settings ─────────────────────────────────────────────────────────
+
+// A titled group of setting cards: the title, then a line to the right.
+export const SettingsGroup = ({ title, children }) => (
+  <Stack gap={0} mt={2}>
+    <HStack px={3} py={1} gap={2}>
+      <Heading size="sm" color="gray.300" whiteSpace="nowrap">
+        {title}
+      </Heading>
+      <Separator flex="1" borderColor="whiteAlpha.200" />
+    </HStack>
+    {children}
+  </Stack>
+);
