@@ -6,6 +6,7 @@ import { isAvailable, useGameHostInfo } from "../../../host/hostInfo";
 import { toaster } from "../../ui/toaster";
 import { AI_APPS, mcpUrlOf } from "./aiConnectionSnippets";
 import { SettingCard, SettingsActions, SettingsGroup, SettingsNotice } from "./SettingsLayout";
+import { hiddenForYou, useMcpAccess } from "./useMcpAccess";
 
 const DOC_URL = "/user-guide/using-ai#connect-your-own-ai-app";
 const TITLE = "Connect your own AI app";
@@ -67,6 +68,7 @@ const NewConnection = ({ created, url, onDone }) => (
 export const ConnectAiSettings = () => {
   const hostInfo = useGameHostInfo();
   const available = isAvailable(hostInfo, "api/Agent/tokens");
+  const access = useMcpAccess();
 
   const [players, setPlayers] = React.useState([]);
   const [tokens, setTokens] = React.useState([]);
@@ -131,16 +133,21 @@ export const ConnectAiSettings = () => {
     await loadTokens();
   };
 
-  // A game hosted in a browser can't take connections: the form shows greyed out, with why.
-  const off = !available;
+  // GMs only on this server, and you aren't one: nothing about it shows.
+  if (hiddenForYou(access)) return null;
+
+  // A game hosted in a browser can't take connections, nor any game here when the server's owner
+  // turned it off: the form shows greyed out, with why.
+  const off = !available || Boolean(access && !access.allowed);
+  const notice = !available
+    ? "Connecting your own AI app needs a GM server: this game is hosted in a browser, which can't take connections from other apps."
+    : access?.reason;
 
   return (
     <>
       <SettingsGroup title={TITLE}>
         {off && (
-          <SettingsNotice title="Not available in this game">
-            Connecting your own AI app needs a GM server: this game is hosted in a browser, which can't take connections from other apps.
-          </SettingsNotice>
+          <SettingsNotice title={available ? "Turned off on this server" : "Not available in this game"}>{notice}</SettingsNotice>
         )}
         {created ? (
           <SettingCard id="aiNewConnection" label="New connection" docUrl={DOC_URL}>
