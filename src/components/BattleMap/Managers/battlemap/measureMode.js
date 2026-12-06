@@ -72,15 +72,12 @@ export const measureMode = {
           });
         }
 
-        canvas.measure.measureObject = measureObject ?? new fabric.Textbox("0", {
+        // The size label: one line, styled when placed (Helpers/sizeLabel.js, as Area's).
+        canvas.measure.measureObject = measureObject ?? new fabric.Text("0", {
           left: 0,
           top: 0,
-          width: 200,
-          height: 90,
-          fontSize: 56,
-          fill: playerColor,
           selectable: false,
-          editable: false,
+          evented: false,
         });
 
         canvas.measure.additionalObject = additionalObject ?? undefined;

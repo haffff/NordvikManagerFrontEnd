@@ -5,6 +5,7 @@ import ClientMediator from "../../../../../ClientMediator";
 import { measureArea } from "../../../Helpers/measure";
 import { buildAreaObject } from "../../../Helpers/buildArea";
 import { endMeasure, isMeasurePress } from "./endMeasure";
+import { sizeLabelAt, sizeLabelStyle } from "../../../Helpers/sizeLabel";
 
 // Starts a measurement where the map was clicked: a ruler arrow (Line), or an area — Circle,
 // Cone or Rect, drawn as markers are (Helpers/buildArea.js) — plus the text next to it.
@@ -37,7 +38,8 @@ export class OnMouseDownMeasureStartClientBehavior {
       canvas.previewArrow = arrow;
       canvas.add(arrow);
 
-      measure.set({ ...commonProps, previewId: UtilityHelper.GenerateUUID(), top: y + 10, left: x + 10 });
+      // The size label, as Area's (sizeLabel.js); the shape keeps the player's colour.
+      measure.set({ ...sizeLabelStyle(map?.gridSize), ...commonProps, previewId: UtilityHelper.GenerateUUID(), ...sizeLabelAt({ x, y }, map?.gridSize) });
       canvas.previewMeasure = measure;
       canvas.add(measure);
 

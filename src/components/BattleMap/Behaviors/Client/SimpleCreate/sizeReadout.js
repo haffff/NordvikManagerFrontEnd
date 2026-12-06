@@ -1,23 +1,20 @@
 import { fabric } from "fabric";
 import { measureLabel } from "../../../Helpers/measure";
+import { sizeLabelAt, sizeLabelStyle } from "../../../Helpers/sizeLabel";
 
 // While an area is dragged out: its size in the map's units (canvas.simpleCreateUnits, from
-// loadMapUnits), next to the pointer, as the Measure tools show it. Never saved.
+// loadMapUnits), next to the pointer, looking as Measure's does (sizeLabel.js). Never saved.
 const LABEL_FOR = { box: "Rect", radius: "Circle" };
 
 export function showSizeReadout(canvas, kind, from, to, gridSize) {
   const type = LABEL_FOR[kind];
   if (!type || !canvas.simpleCreateUnits || !gridSize) return;
-  const zoom = canvas.getZoom?.() || 1;
   const text = measureLabel(type, from, to, { gridSize, ...canvas.simpleCreateUnits });
   if (!canvas.sizeReadout) {
-    canvas.sizeReadout = new fabric.Text(text, {
-      fill: "white", stroke: "black", strokeWidth: 0.5, fontWeight: "bold",
-      selectable: false, evented: false, objectCaching: false,
-    });
+    canvas.sizeReadout = new fabric.Text(text, { ...sizeLabelStyle(gridSize), objectCaching: false });
     canvas.add(canvas.sizeReadout);
   }
-  canvas.sizeReadout.set({ text, left: to.x + 12 / zoom, top: to.y + 12 / zoom, fontSize: 16 / zoom });
+  canvas.sizeReadout.set({ text, ...sizeLabelAt(to, gridSize) });
 }
 
 export function clearSizeReadout(canvas) {
