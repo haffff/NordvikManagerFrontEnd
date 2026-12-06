@@ -2,6 +2,9 @@ import { fabric } from "fabric";
 import ClientMediator from "../../../../ClientMediator";
 import { cleanSketches, undoSketch } from "../../Behaviors/Client/Draw/sketches";
 import { isGrabbableDrawing } from "../../Behaviors/Client/SimpleCreate/grabbable";
+import { cancelPolygon, finishPolygon, polygonInProgress, undoPolygonPoint } from "../../Behaviors/Client/SimpleCreate/polygonCreate";
+import { clearSizeReadout } from "../../Behaviors/Client/SimpleCreate/sizeReadout";
+import { loadMapUnits } from "../../Helpers/mapUnits";
 
 // Esc leaves a Draw tool, unless you're typing somewhere.
 const isTyping = (target) =>
@@ -19,7 +22,7 @@ export const drawingModes = {
       ],
     },
     SetSimpleCreateMode: {
-      description: 'Enables or disables simple-click-to-place creation mode for a canvas element. withSizing sizes it by dragging: "box" (corner to corner; true means the same), "radius" (circle, from its center) or "fontSize" (text, the dragged height); without it the element is placed at its own size.',
+      description: 'Enables or disables simple-click-to-place creation mode for a canvas element. withSizing sizes it by dragging: "box" (corner to corner; true means the same), "radius" (circle, from its center), "fontSize" (text, the dragged height) or "points" (a polygon: a click per corner, double-click or Enter closes it); without it the element is placed at its own size.',
       args: [
         { name: 'enabled', type: 'boolean', required: true },
         { name: 'type', type: 'string', required: false },
@@ -169,10 +172,28 @@ export const drawingModes = {
           }
         });
 
+        // Keys, unless you're typing: Esc drops the polygon being drawn, else leaves the tool;
+        // Enter closes the polygon, Backspace takes its last corner back.
         canvas.simpleCreateEscape = (e) => {
-          if (e.key === "Escape" && !isTyping(e.target)) this.SetSimpleCreateMode({ enabled: false });
+          if (isTyping(e.target)) return;
+          if (e.key === "Escape") {
+            if (polygonInProgress(canvas)) cancelPolygon(canvas);
+            else this.SetSimpleCreateMode({ enabled: false });
+          } else if (e.key === "Enter" && polygonInProgress(canvas)) {
+            finishPolygon(canvas);
+          } else if (e.key === "Backspace" && polygonInProgress(canvas)) {
+            e.preventDefault();
+            undoPolygonPoint(canvas);
+          }
         };
         window.addEventListener("keydown", canvas.simpleCreateEscape);
+
+        // An area shows its size while dragged out, in the map's units.
+        if (type === "Area") {
+          loadMapUnits(this.contextId)
+            .then((units) => { if (canvas.simpleCreateMode) canvas.simpleCreateUnits = units; })
+            .catch(() => {});
+        }
 
         ClientMediator.fireEvent("BattleMap_ModeChanged", {
           battleMapId: this.contextId,
@@ -193,6 +214,9 @@ export const drawingModes = {
 
           this._removePopupAndOverlay();
 
+          cancelPolygon(canvas);
+          clearSizeReadout(canvas);
+          canvas.simpleCreateUnits = undefined;
           if (canvas.simpleCreateEscape) {
             window.removeEventListener("keydown", canvas.simpleCreateEscape);
             canvas.simpleCreateEscape = undefined;

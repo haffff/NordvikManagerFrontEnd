@@ -1,7 +1,14 @@
 import { MIN_FONT_SIZE, MIN_TEXT_HEIGHT, sizingKind } from "./sizing";
+import { movePolygonPointer } from "./polygonCreate";
+import { showSizeReadout } from "./sizeReadout";
 
 export class OnMouseMoveSimpleCreateClientBehavior {
   Handle(opt, canvas, map, battleMapId) {
+    // A polygon's outline follows the pointer to its next corner.
+    if (canvas.simpleCreateMode && sizingKind(canvas.withSizing) === "points") {
+      movePolygonPointer(canvas, canvas.getPointerWithAlign(opt));
+      return;
+    }
     if (
       canvas.simpleCreateMode &&
       canvas.simpleCreateElement &&
@@ -26,9 +33,11 @@ export class OnMouseMoveSimpleCreateClientBehavior {
             width:  Math.abs(rawW),
             height: Math.abs(rawH),
           });
+          showSizeReadout(canvas, "box", { x: anchorX, y: anchorY }, canvasCoords, map?.gridSize);
           break;
         case "radius":
           element.set({ radius: Math.sqrt(rawW * rawW + rawH * rawH) });
+          showSizeReadout(canvas, "radius", { x: anchorX, y: anchorY }, canvasCoords, map?.gridSize);
           break;
         case "fontSize": {
           // A drag shorter than a click's wobble keeps the template's size.
