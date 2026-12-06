@@ -1,9 +1,18 @@
 import * as React from "react";
 import { fabric } from "fabric";
-import { Button, Flex, HStack, Input, Stack, Text } from "@chakra-ui/react";
+import { Flex, HStack, IconButton, Input, Stack, Text } from "@chakra-ui/react";
 import { IoMdClose } from "@react-icons/all-files/io/IoMdClose";
+import { FaRegSquare } from "@react-icons/all-files/fa/FaRegSquare";
+import { FaRegCircle } from "@react-icons/all-files/fa/FaRegCircle";
+import { FaDrawPolygon } from "@react-icons/all-files/fa/FaDrawPolygon";
+import { FaSquare } from "@react-icons/all-files/fa/FaSquare";
+import { MdBorderStyle } from "@react-icons/all-files/md/MdBorderStyle";
+import { MdPalette } from "@react-icons/all-files/md/MdPalette";
+import { MdOpacity } from "@react-icons/all-files/md/MdOpacity";
+import { MdLineWeight } from "@react-icons/all-files/md/MdLineWeight";
 import ClientMediator from "../../../../ClientMediator";
 import DListItemButton from "../../../uiComponents/base/List/ListItemDetails/DListItemButton";
+import { HelpIcon } from "../../../uiComponents/base/HelpIcon";
 import { DColorPicker } from "../../../uiComponents/settingsComponents/ColorPicker";
 import { getDrawToolSettings, rememberDrawToolSetting } from "../../../BattleMap/drawToolSettings";
 import { areaStyle } from "../../../BattleMap/Helpers/areaStyle";
@@ -13,14 +22,22 @@ import { areaStyle } from "../../../BattleMap/Helpers/areaStyle";
 // Starts from what it was last set to in this browser (drawToolSettings "Area").
 
 export const AREA_SHAPES = [
-  { value: "rect", label: "Rectangle" },
-  { value: "circle", label: "Circle" },
-  { value: "polygon", label: "Polygon" },
+  { value: "rect", label: "Rectangle", icon: <FaRegSquare /> },
+  { value: "circle", label: "Circle", icon: <FaRegCircle /> },
+  { value: "polygon", label: "Polygon", icon: <FaDrawPolygon /> },
 ];
 const STYLES = [
-  { value: "area", label: "Area" },
-  { value: "solid", label: "Solid" },
+  { value: "area", label: "Area: see-through, dashed outline", icon: <MdBorderStyle /> },
+  { value: "solid", label: "Solid", icon: <FaSquare /> },
 ];
+
+// A small icon over a control, named on hover (as the other Draw tools' options).
+const Labelled = ({ icon, label, children }) => (
+  <Stack gap={1} alignItems="center">
+    <Text fontSize="md" title={label} aria-hidden>{icon}</Text>
+    {children}
+  </Stack>
+);
 
 // When neither a remembered colour nor the player's is there.
 const DEFAULT_AREA_COLOR = "rgba(220,60,60,1)";
@@ -65,10 +82,10 @@ export function startAreaTool(battleMapId, fallbackColor) {
 const Choice = ({ options, value, label, onChange }) => (
   <HStack gap={1} role="group" aria-label={label}>
     {options.map((o) => (
-      <Button key={o.value} size="xs" variant={value === o.value ? "solid" : "outline"} aria-pressed={value === o.value}
-        onClick={() => onChange(o.value)}>
-        {o.label}
-      </Button>
+      <IconButton key={o.value} size="xs" variant={value === o.value ? "solid" : "outline"} aria-pressed={value === o.value}
+        aria-label={o.label} title={o.label} onClick={() => onChange(o.value)}>
+        {o.icon}
+      </IconButton>
     ))}
   </HStack>
 );
@@ -99,30 +116,28 @@ export const AreaOptions = ({ battleMapId, fallbackColor }) => {
         <Choice options={AREA_SHAPES} value={settings.shape} label="Shape" onChange={(shape) => apply({ shape })} />
         <Choice options={STYLES} value={settings.style} label="Style" onChange={(style) => apply({ style })} />
       </Stack>
-      <Stack gap={1} alignItems="center">
-        <Text fontSize="xs">Colour</Text>
+      <Labelled icon={<MdPalette />} label="Colour">
         <DColorPicker minimal initColor={settings.color} onValueChange={(color) => apply({ color })} />
-      </Stack>
+      </Labelled>
       {settings.style === "area" && (
-        <Stack gap={1} alignItems="center">
-          <Text fontSize="xs">Fill {Math.round(settings.opacity * 100)}%</Text>
-          <input type="range" min={0} max={100} step={5} aria-label="Fill opacity"
-            value={Math.round(settings.opacity * 100)} onChange={(e) => apply({ opacity: Number(e.target.value) / 100 })} />
-        </Stack>
+        <Labelled icon={<MdOpacity />} label="Fill opacity">
+          <HStack gap={1}>
+            <input type="range" min={0} max={100} step={5} aria-label="Fill opacity"
+              value={Math.round(settings.opacity * 100)} onChange={(e) => apply({ opacity: Number(e.target.value) / 100 })} />
+            <Text fontSize="xs" minW="32px">{Math.round(settings.opacity * 100)}%</Text>
+          </HStack>
+        </Labelled>
       )}
-      <Stack gap={1} alignItems="center">
-        <Text fontSize="xs">Line</Text>
+      <Labelled icon={<MdLineWeight />} label="Line width">
         <Input boxSize="40px" aria-label="Line width" value={settings.strokeWidth}
           onChange={(e) => {
             const width = Number(e.target.value);
             if (e.target.value === "" || !Number.isFinite(width) || width < 0 || width > 50) return;
             apply({ strokeWidth: width });
           }} />
-      </Stack>
+      </Labelled>
       {settings.shape === "polygon" && (
-        <Text fontSize="xs" color="gray.400" maxW="200px">
-          Click each corner. Double-click or Enter closes it, Backspace takes a corner back, Esc drops it.
-        </Text>
+        <HelpIcon text="Click each corner. Double-click or Enter closes it, Backspace takes a corner back, Esc drops it." />
       )}
       <DListItemButton label="Exit" icon={IoMdClose} color="red" variant="elevated"
         onClick={() => ClientMediator.sendCommand("BattleMap", "SetSimpleCreateMode", { contextId: battleMapId, enabled: false })} />
