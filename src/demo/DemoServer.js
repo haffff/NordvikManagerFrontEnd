@@ -165,6 +165,8 @@ export class DemoServer {
     if (!name) return [];
 
     if (name === 'chat_push') return this.chat(cmd);
+    // The GM's chat clean-up: the open chat drops the messages (the recorded history stays).
+    if (name === 'chat_remove' || name === 'chat_clear') return [{ ...cmd, playerId: this.playerId, result: 'Ok' }];
 
     if (name === 'execute_action') {
       const replies = this.after(commandKey(cmd));
