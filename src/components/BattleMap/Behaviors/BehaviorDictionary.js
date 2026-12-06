@@ -27,6 +27,7 @@ import { OnMouseWheelChangeZoomClientBehavior } from "./Client/OnMouseWheelChang
 import { OnObjectMoveHideTokenUIClientBehavior } from "./Client/OnObjectMoveHideTokenUI";
 import { OnMouseMovePopupLocationUpdateClientBehavior } from "./Client/OnMouseMovePopupLocationUpdate";
 import { OnMouseDownSimpleCreateClientBehavior } from "./Client/SimpleCreate/OnMouseDownSimpleCreate";
+import { OnMouseDownBeforeSimpleCreateClientBehavior } from "./Client/SimpleCreate/OnMouseDownBeforeSimpleCreate";
 import { OnMouseUpSimpleCreateClientBehavior } from "./Client/SimpleCreate/OnMouseUpSimpleCreate";
 import { OnMouseMoveSimpleCreateClientBehavior } from "./Client/SimpleCreate/OnMouseMoveSimpleCreate";
 import { OnSelectionStopFreeDrawClientBehavior } from "./Client/Draw/OnSelectionStopFreeDraw";
@@ -71,6 +72,7 @@ export const BehaviorDictionaryClient = {
     new OnTokenSelectedClientBehavior(),
     new OnObjectDeselectedDisableGridEdit(),
   ],
+  "mouse:down:before": [new OnMouseDownBeforeSimpleCreateClientBehavior()],
   "mouse:down": [
     new OnDragStartClientBehavior(),
     new OnClickContextMenuHandleClientBehavior(),

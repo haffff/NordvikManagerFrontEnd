@@ -5,6 +5,11 @@ vi.mock('../../../../../helpers/transport', () => ({
   ActiveTransportManager: { Send: (...args) => sendMock(...args) },
 }));
 
+const sendCommandMock = vi.fn();
+vi.mock('../../../../../ClientMediator', () => ({
+  default: { sendCommand: (...args) => sendCommandMock(...args) },
+}));
+
 vi.mock('../../../DTOConverter', () => ({
   default: { ConvertToDTO: (object) => ({ ...object }) },
 }));
@@ -26,6 +31,8 @@ function fakeObject(props) {
 import { OnMouseDownSimpleCreateClientBehavior } from './OnMouseDownSimpleCreate';
 import { OnMouseMoveSimpleCreateClientBehavior } from './OnMouseMoveSimpleCreate';
 import { OnMouseUpSimpleCreateClientBehavior } from './OnMouseUpSimpleCreate';
+import { OnMouseDownBeforeSimpleCreateClientBehavior } from './OnMouseDownBeforeSimpleCreate';
+import { isGrabbableDrawing } from './grabbable';
 
 const down = new OnMouseDownSimpleCreateClientBehavior();
 const move = new OnMouseMoveSimpleCreateClientBehavior();
@@ -56,6 +63,73 @@ function drag(canvas, from, to) {
   up.Handle({}, canvas, {}, 'bm-1');
   return { preview, sent: sendMock.mock.calls.at(-1)?.[0]?.data };
 }
+
+describe('simple create — pressing on a drawing', () => {
+  const before = new OnMouseDownBeforeSimpleCreateClientBehavior();
+  beforeEach(() => { sendMock.mockClear(); sendCommandMock.mockClear(); });
+
+  it('moves it (fabric does) instead of drawing a second shape under it', () => {
+    const canvas = makeCanvas('box', { type: 'rect' });
+    const drawn = { type: 'rect', selectable: true };
+    canvas.pointer = { x: 10, y: 10 };
+    down.Handle({ target: drawn }, canvas, {}, 'bm-1');
+
+    expect(canvas.previewObject).toBeUndefined();
+    expect(canvas.objects).toHaveLength(0);
+    up.Handle({ target: drawn }, canvas, {}, 'bm-1');
+    expect(sendMock).not.toHaveBeenCalled();
+  });
+
+  it('draws over what it may not move (the map image, a token, another layer)', () => {
+    const canvas = makeCanvas('box', { type: 'rect' });
+    const { sent } = (() => {
+      canvas.pointer = { x: 0, y: 0 };
+      down.Handle({ target: { type: 'image', selectable: false } }, canvas, {}, 'bm-1');
+      canvas.pointer = { x: 50, y: 40 };
+      move.Handle({}, canvas, {}, 'bm-1');
+      up.Handle({}, canvas, {}, 'bm-1');
+      return { sent: sendMock.mock.calls.at(-1)?.[0]?.data };
+    })();
+
+    expect(sent).toMatchObject({ width: 50, height: 40 });
+  });
+
+  it('with Alt held, draws over a drawing and leaves it grabbable afterwards', () => {
+    const canvas = makeCanvas('box', { type: 'rect' });
+    canvas.discardActiveObject = vi.fn();
+    const drawn = { type: 'rect', selectable: true };
+    const opt = { e: { altKey: true }, target: drawn };
+
+    before.Handle(opt, canvas);
+    canvas.pointer = { x: 0, y: 0 };
+    down.Handle(opt, canvas, {}, 'bm-1');
+    canvas.pointer = { x: 30, y: 30 };
+    move.Handle({}, canvas, {}, 'bm-1');
+    up.Handle({}, canvas, {}, 'bm-1');
+
+    expect(sendMock).toHaveBeenCalledTimes(1);
+    expect(drawn.selectable).toBe(true);
+  });
+
+  it('a right-click leaves the tool, drawing nothing', () => {
+    const canvas = makeCanvas('box', { type: 'rect' });
+    down.Handle({ e: { button: 2 } }, canvas, {}, 'bm-1');
+
+    expect(canvas.previewObject).toBeUndefined();
+    expect(sendCommandMock).toHaveBeenCalledWith('BattleMap', 'SetSimpleCreateMode', { contextId: 'bm-1', enabled: false });
+  });
+
+  it('only your drawings on the layer you draw on are grabbable', () => {
+    const canvas = { selectedLayer: 2 };
+    const mine = { type: 'rect', layer: 2, beforeSimpleCreateSelectable: true };
+
+    expect(isGrabbableDrawing(mine, canvas)).toBe(true);
+    expect(isGrabbableDrawing({ ...mine, beforeSimpleCreateSelectable: false }, canvas)).toBe(false); // no right to it
+    expect(isGrabbableDrawing({ ...mine, layer: 1 }, canvas)).toBe(false);
+    expect(isGrabbableDrawing({ ...mine, type: 'image' }, canvas)).toBe(false);
+    expect(isGrabbableDrawing({ ...mine, isToken: true }, canvas)).toBe(false);
+  });
+});
 
 describe('simple create — circle sized by dragging from its center', () => {
   beforeEach(() => sendMock.mockClear());

@@ -38,6 +38,7 @@ import { useCustomLayers } from "../../../uiComponents/hooks/useCustomLayers";
 import { usePermissions } from "../../../../contexts/PermissionsContext";
 import { PERM, ENTITY_TYPES } from "../../../BattleMap/Helpers/permissionBits";
 import { getMapTools, subscribeMapTools } from "../../../BattleMap/mapToolsStore";
+import { getDrawToolSettings } from "../../../BattleMap/drawToolSettings";
 
 export const ToolsPanel = ({ battleMapId }) => {
   const panelRef = React.useRef(null);
@@ -258,9 +259,11 @@ export const ToolsPanel = ({ battleMapId }) => {
     }
 
     clearMode();
+    // Starts from what it was last set to in this browser (drawToolSettings).
     const obj = new fabric.Rect({
       fill: playerColor,
       stroke: "rgba(0,0,0,1)",
+      ...getDrawToolSettings("Rectangle"),
       width: 21,
       height: 21,
     });
@@ -280,6 +283,7 @@ export const ToolsPanel = ({ battleMapId }) => {
     const obj = new fabric.Circle({
       fill: playerColor,
       stroke: "rgba(0,0,0,1)",
+      ...getDrawToolSettings("Circle"),
       width: 100,
       height: 100,
       radius: 100,
@@ -299,6 +303,7 @@ export const ToolsPanel = ({ battleMapId }) => {
     const obj = new fabric.IText("Text", {
       fill: playerColor,
       stroke: "rgba(0,0,0,1)",
+      ...getDrawToolSettings("Text"),
       text: "Text",
     });
     sendCreateMode(obj, "fontSize", "Text",
@@ -315,8 +320,9 @@ export const ToolsPanel = ({ battleMapId }) => {
     clearMode();
 
     const brush = new fabric.PencilBrush();
-    brush.color = playerColor;
-    brush.width = 5;
+    const remembered = getDrawToolSettings("Paint");
+    brush.color = remembered.color ?? playerColor;
+    brush.width = remembered.width ?? 5;
 
     ClientMediator.sendCommand("BattleMap", "SetFreeDrawMode", {
       contextId: _battleMapId,

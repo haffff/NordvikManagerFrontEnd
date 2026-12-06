@@ -1,9 +1,18 @@
 import { fabric } from "fabric";
+import ClientMediator from "../../../../../ClientMediator";
 import { sizingKind } from "./sizing";
 
 export class OnMouseDownSimpleCreateClientBehavior {
   Handle(opt, canvas, map, battleMapId) {
     if (canvas.simpleCreateMode && canvas.simpleCreateElement) {
+      // A right-click leaves the tool.
+      if (opt?.e?.button === 2) {
+        ClientMediator.sendCommand("BattleMap", "SetSimpleCreateMode", { contextId: battleMapId, enabled: false });
+        return;
+      }
+      // Pressed on a drawing you may move (see grabbable.js): fabric moves it, nothing is drawn.
+      if (opt?.target?.selectable) return;
+
       // Prevent duplicate previews if enlivenObjects callback hasn't fired yet
       if (canvas.previewObject || canvas.previewSpawning) return;
       canvas.previewSpawning = true;
