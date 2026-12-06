@@ -17,6 +17,8 @@ const FIELDS = {
   style: "string",
   shape: "string",
   visibility: "string",
+  // Text
+  fontFamily: "string",
 };
 
 const readAll = () => {

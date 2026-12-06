@@ -168,6 +168,19 @@ describe('Paint options — eraser', () => {
   });
 });
 
+describe('Text options — font', () => {
+  it('a font picked is used for the next text and remembered', async () => {
+    const element = { fontFamily: 'Times New Roman' };
+    sendCommand.mockImplementation((panel, command) => (command === 'GetCreateElement' ? element : undefined));
+    renderWithProviders(<AddTextOptions battleMapId="bm-1" />);
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Font' }), 'Typewriter');
+
+    expect(element.fontFamily).toBe("'Courier New', Courier, monospace");
+    expect(JSON.parse(localStorage.getItem('nm_drawToolSettings')).Text.fontFamily).toBe("'Courier New', Courier, monospace");
+  });
+});
+
 describe('Text options — sized by dragging, no static size field', () => {
   it('the text options have no font size field', () => {
     renderWithProviders(<AddTextOptions battleMapId="bm-1" />);
