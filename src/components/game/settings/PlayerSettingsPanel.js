@@ -13,6 +13,7 @@ import UiModeSettings from "./UiModeSettings";
 import AudioVolumeSettings from "./AudioVolumeSettings";
 import { Tabs } from "@chakra-ui/react";
 import { BasePanel } from "../../uiComponents/base/BasePanel";
+import AiSettingsTab from "./AiSettingsTab";
 
 export const PlayerSettingsPanel = ({ player }) => {
   const [playerData, setPlayerData] = React.useState();
@@ -94,6 +95,7 @@ export const PlayerSettingsPanel = ({ player }) => {
           <Tabs.List>
             <Tabs.Trigger value="player">Player</Tabs.Trigger>
             {isCurrentPlayer && <Tabs.Trigger value="browser">This browser</Tabs.Trigger>}
+            {isCurrentPlayer && <Tabs.Trigger value="ai">AI</Tabs.Trigger>}
           </Tabs.List>
           <Tabs.Content value="player" flex="1" minHeight={0}>
             <SettingsPanel
@@ -109,6 +111,12 @@ export const PlayerSettingsPanel = ({ player }) => {
               <AudioVolumeSettings />
               <ResourceCacheSettings />
               <UiModeSettings />
+            </Tabs.Content>
+          )}
+          {/* Your own AI app acts as you: only in your own settings. */}
+          {isCurrentPlayer && (
+            <Tabs.Content value="ai" flex="1" minHeight={0}>
+              <AiSettingsTab />
             </Tabs.Content>
           )}
         </Tabs.Root>

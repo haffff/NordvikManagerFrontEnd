@@ -15,6 +15,7 @@ import useGame from "../../uiComponents/hooks/useGameHook";
 import ClientMediator from "../../../ClientMediator";
 import { toaster } from "../../ui/toaster";
 import LayerListEditor from "./LayerListEditor";
+import AiSettingsTab from "./AiSettingsTab";
 import { usePermissions } from "../../../contexts/PermissionsContext";
 
 export const GameSettingsPanel = () => {
@@ -237,6 +238,7 @@ export const GameSettingsPanel = () => {
             {isOwner && <Tabs.Trigger value="permissions">Permissions</Tabs.Trigger>}
             <Tabs.Trigger value="props">Properties</Tabs.Trigger>
             <Tabs.Trigger value="appearance">Appearance</Tabs.Trigger>
+            <Tabs.Trigger value="ai">AI</Tabs.Trigger>
             <Tabs.Trigger value="adv">Advanced</Tabs.Trigger>
           </Tabs.List>
           <Tabs.Content value="general">
@@ -275,6 +277,9 @@ export const GameSettingsPanel = () => {
           </Tabs.Content>
           <Tabs.Content value="appearance">
             <AppearanceSettings gameId={gameData.id} />
+          </Tabs.Content>
+          <Tabs.Content value="ai">
+            <AiSettingsTab forGm />
           </Tabs.Content>
           <Tabs.Content value="adv">
             <SettingsPanelWithPropertySettings
