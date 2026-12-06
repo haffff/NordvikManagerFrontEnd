@@ -31,7 +31,7 @@ import { SearchInput } from "../../uiComponents/SearchInput";
 import { DColorPicker } from "../../uiComponents/settingsComponents/ColorPicker";
 import ResourceImage from "../../uiComponents/ResourceImage";
 
-export { SettingFieldCard, SettingCard, SettingsGroup, SettingsColumn, SettingsActions } from "./SettingsLayout";
+export { SettingFieldCard, SettingCard, SettingsGroup, SettingsColumn, SettingsActions, SettingsNotice } from "./SettingsLayout";
 
 // ─── Segmented choice ──────────────────────────────────────────────────────────
 

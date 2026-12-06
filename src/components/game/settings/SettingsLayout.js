@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Card, Field, FieldErrorText, Flex, HStack, Heading, Separator, Stack } from "@chakra-ui/react";
+import { Alert, Card, Field, FieldErrorText, Flex, HStack, Heading, Separator, Stack } from "@chakra-ui/react";
 import { HelpIcon } from "../../uiComponents/base/HelpIcon";
 
 // The look of every settings tab: titled groups (SettingsGroup) of cards, one setting each
@@ -27,7 +27,7 @@ export const SettingFieldCard = ({ fieldKey, editable, disabled, validationError
     margin={1}
     size="sm"
   >
-    <Field.Root invalid={!!validationError} required={editable.required}>
+    <Field.Root invalid={!!validationError} required={editable.required} disabled={disabled}>
       <Field.Label fontWeight="medium" fontSize="sm" color="gray.200">
         {editable.label}
         <Field.RequiredIndicator />
@@ -79,4 +79,16 @@ export const SettingsGroup = ({ title, children }) => (
     </HStack>
     {children}
   </Stack>
+);
+
+// Why the settings below can't be used here (the server's setup, not a choice in this game):
+// shown above the greyed-out cards, as a short explanation.
+export const SettingsNotice = ({ title, children, status = "info" }) => (
+  <Alert.Root status={status} variant="subtle" size="sm" mx={1} my={1} width="auto" className="nm_settingsNotice">
+    <Alert.Indicator />
+    <Alert.Content>
+      {title && <Alert.Title fontSize="sm">{title}</Alert.Title>}
+      <Alert.Description fontSize="xs">{children}</Alert.Description>
+    </Alert.Content>
+  </Alert.Root>
 );

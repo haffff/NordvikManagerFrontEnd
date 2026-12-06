@@ -5,7 +5,7 @@ import { ActiveWebHelper as WebHelper } from "../../../helpers/transport";
 import { isAvailable, useGameHostInfo } from "../../../host/hostInfo";
 import { toaster } from "../../ui/toaster";
 import { AI_APPS, mcpUrlOf } from "./aiConnectionSnippets";
-import { SettingCard, SettingsActions, SettingsGroup } from "./SettingsLayout";
+import { SettingCard, SettingsActions, SettingsGroup, SettingsNotice } from "./SettingsLayout";
 
 const DOC_URL = "/user-guide/using-ai#connect-your-own-ai-app";
 const TITLE = "Connect your own AI app";
@@ -131,30 +131,26 @@ export const ConnectAiSettings = () => {
     await loadTokens();
   };
 
-  if (!available) {
-    return (
-      <SettingsGroup title={TITLE}>
-        <SettingCard id="aiConnectHost" label="Not available" docUrl={DOC_URL}>
-          <Field.HelperText fontSize="xs" color="gray.400">
-            Connecting your own AI app needs a GM server: this game is hosted in a browser, which can't take connections from other apps.
-          </Field.HelperText>
-        </SettingCard>
-      </SettingsGroup>
-    );
-  }
+  // A game hosted in a browser can't take connections: the form shows greyed out, with why.
+  const off = !available;
 
   return (
     <>
       <SettingsGroup title={TITLE}>
+        {off && (
+          <SettingsNotice title="Not available in this game">
+            Connecting your own AI app needs a GM server: this game is hosted in a browser, which can't take connections from other apps.
+          </SettingsNotice>
+        )}
         {created ? (
           <SettingCard id="aiNewConnection" label="New connection" docUrl={DOC_URL}>
             <NewConnection created={created} url={url} onDone={() => setCreated(null)} />
           </SettingCard>
         ) : (
           <form onSubmit={create} className="nm_connectAi">
-            <SettingCard id="aiConnectActAs" label="Act as" docUrl={DOC_URL}
+            <SettingCard id="aiConnectActAs" label="Act as" docUrl={DOC_URL} disabled={off}
               help="Your AI app plays as you, or as an AI player you may drive. It can do only what that player may, and what it posts in chat is marked AI.">
-              <NativeSelect.Root>
+              <NativeSelect.Root disabled={off}>
                 <NativeSelect.Field aria-label="Act as" value={actAs} onChange={(e) => setActAs(e.target.value)}>
                   {players.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -168,12 +164,12 @@ export const ConnectAiSettings = () => {
                 Works with Claude, Copilot in VS Code and Cursor. What it posts is marked <Badge colorPalette="purple" size="xs">AI</Badge>.
               </Field.HelperText>
             </SettingCard>
-            <SettingCard id="aiConnectName" label="Connection name" help="To tell your connections apart, e.g. the app and the computer.">
-              <Input placeholder="e.g. Claude on my laptop" aria-label="Connection name" maxLength={100}
+            <SettingCard id="aiConnectName" label="Connection name" disabled={off} help="To tell your connections apart, e.g. the app and the computer.">
+              <Input placeholder="e.g. Claude on my laptop" aria-label="Connection name" maxLength={100} disabled={off}
                 value={name} onChange={(e) => setName(e.target.value)} />
             </SettingCard>
-            <SettingCard id="aiConnectLifetime" label="Works for" help="After that the app stops working in this game. You can disconnect it sooner.">
-              <NativeSelect.Root>
+            <SettingCard id="aiConnectLifetime" label="Works for" disabled={off} help="After that the app stops working in this game. You can disconnect it sooner.">
+              <NativeSelect.Root disabled={off}>
                 <NativeSelect.Field aria-label="Works for" value={days} onChange={(e) => setDays(e.target.value)}>
                   {LIFETIMES.map((l) => <option key={l.label} value={l.days ?? ""}>{l.label}</option>)}
                 </NativeSelect.Field>
@@ -181,44 +177,48 @@ export const ConnectAiSettings = () => {
               </NativeSelect.Root>
             </SettingCard>
             <SettingsActions>
-              <Button size="sm" variant="outline" type="submit" loading={busy} disabled={players.length === 0}>
+              <Button size="sm" variant="outline" type="submit" loading={busy} disabled={off || players.length === 0}>
                 Make connection
               </Button>
             </SettingsActions>
           </form>
         )}
 
-        <SettingCard id="aiConnectAddress" label="Address" help="Where your AI app connects to: it's in the setup you copy after making a connection.">
-          <CopyBlock text={url} label="Copy address" />
-          {!connection?.public && (
-            <Field.HelperText fontSize="xs" color="gray.400" className="nm_aiAddressNote">
-              This is where the GM server listens, which works on the GM's own computer. To connect from elsewhere,
-              the GM server must be reachable from your computer: the GM sets its public address (Mcp:PublicUrl).
-            </Field.HelperText>
-          )}
-        </SettingCard>
-      </SettingsGroup>
-
-      <SettingsGroup title="Your connections in this game">
-        {tokens.length === 0 ? (
-          <SettingCard id="aiTokensNone" label="None yet.">
-            <Field.HelperText fontSize="xs" color="gray.400">Make one above.</Field.HelperText>
+        {!off && (
+          <SettingCard id="aiConnectAddress" label="Address" help="Where your AI app connects to: it's in the setup you copy after making a connection.">
+            <CopyBlock text={url} label="Copy address" />
+            {!connection?.public && (
+              <Field.HelperText fontSize="xs" color="gray.400" className="nm_aiAddressNote">
+                This is where the GM server listens, which works on the GM's own computer. To connect from elsewhere,
+                the GM server must be reachable from your computer: the GM sets its public address (Mcp:PublicUrl).
+              </Field.HelperText>
+            )}
           </SettingCard>
-        ) : (
-          tokens.map((t) => (
-            <SettingCard key={t.id} id={`aiToken-${t.id}`} label={t.name}>
-              <Flex align="center" gap={2} className="nm_aiToken">
-                <Text fontSize="xs" color="gray.400" flex={1} minW={0}>
-                  {`As ${t.actAsPlayerName ?? "a player who is gone"}`}
-                  {` · last used ${when(t.lastUsedAt) ?? "never"}`}
-                  {t.expiresAt ? ` · until ${when(t.expiresAt)}` : ""}
-                </Text>
-                <Button size="xs" variant="outline" colorPalette="red" onClick={() => revoke(t)}>Disconnect</Button>
-              </Flex>
-            </SettingCard>
-          ))
         )}
       </SettingsGroup>
+
+      {!off && (
+        <SettingsGroup title="Your connections in this game">
+          {tokens.length === 0 ? (
+            <SettingCard id="aiTokensNone" label="None yet.">
+              <Field.HelperText fontSize="xs" color="gray.400">Make one above.</Field.HelperText>
+            </SettingCard>
+          ) : (
+            tokens.map((t) => (
+              <SettingCard key={t.id} id={`aiToken-${t.id}`} label={t.name}>
+                <Flex align="center" gap={2} className="nm_aiToken">
+                  <Text fontSize="xs" color="gray.400" flex={1} minW={0}>
+                    {`As ${t.actAsPlayerName ?? "a player who is gone"}`}
+                    {` · last used ${when(t.lastUsedAt) ?? "never"}`}
+                    {t.expiresAt ? ` · until ${when(t.expiresAt)}` : ""}
+                  </Text>
+                  <Button size="xs" variant="outline" colorPalette="red" onClick={() => revoke(t)}>Disconnect</Button>
+                </Flex>
+              </SettingCard>
+            ))
+          )}
+        </SettingsGroup>
+      )}
     </>
   );
 };
