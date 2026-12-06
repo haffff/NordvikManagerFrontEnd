@@ -6,7 +6,6 @@ import DListItem from "../../../uiComponents/base/List/DListItem";
 import { FaBorderNone } from "@react-icons/all-files/fa/FaBorderNone";
 import { FaBox } from "@react-icons/all-files/fa/FaBox";
 import { FaChess } from "@react-icons/all-files/fa/FaChess";
-import { FaCircle } from "@react-icons/all-files/fa/FaCircle";
 import { FaDotCircle } from "@react-icons/all-files/fa/FaDotCircle";
 import { FaHandPaper } from "@react-icons/all-files/fa/FaHandPaper";
 import { FaLayerGroup } from "@react-icons/all-files/fa/FaLayerGroup";
@@ -15,10 +14,8 @@ import { FaMousePointer } from "@react-icons/all-files/fa/FaMousePointer";
 import { FaPaintBrush } from "@react-icons/all-files/fa/FaPaintBrush";
 import { FaRuler } from "@react-icons/all-files/fa/FaRuler";
 import { FaSquare } from "@react-icons/all-files/fa/FaSquare";
-import { FaPlay } from "@react-icons/all-files/fa/FaPlay";
 import { FaMagic } from "@react-icons/all-files/fa/FaMagic";
 import { FaPencilAlt } from "@react-icons/all-files/fa/FaPencilAlt";
-import { FaVectorSquare } from "@react-icons/all-files/fa/FaVectorSquare";
 import { FaDrawPolygon } from "@react-icons/all-files/fa/FaDrawPolygon";
 import ClientMediator from "../../../../ClientMediator";
 import UtilityHelper from "../../../../helpers/UtilityHelper";
@@ -29,8 +26,7 @@ import { MdTextFields } from "@react-icons/all-files/md/MdTextFields";
 import { startAreaTool } from "./AreaOptions";
 import { AddTextOptions } from "./AddTextOptions";
 import { DrawOptions } from "./DrawOptions";
-import { MeasureOptions } from "./MeasureOptions";
-import { MeasureConeOptions } from "./MeasureConeOptions";
+import { startMeasureTool } from "./MeasureOptions";
 import { SketchOptions } from "./SketchOptions";
 import { Box, For, Separator } from "@chakra-ui/react";
 import { DWrapItem } from "../../../uiComponents/base/DWrapItem";
@@ -133,30 +129,9 @@ export const ToolsPanel = ({ battleMapId }) => {
     {
       type: "option",
       icon: <FaRuler />,
-      name: "Line",
-      onClick: () => handleMeasureLine(),
-      selected: mode === "Measure_undefined",
-    },
-    {
-      type: "option",
-      icon: <FaCircle />,
-      name: "Radius",
-      onClick: () => handleMeasureCircle(),
-      selected: mode === "Measure_Circle",
-    },
-    {
-      type: "option",
-      icon: <FaPlay style={{ transform: "rotate(270deg)" }} />,
-      name: "Cone",
-      onClick: () => handleMeasureCone(),
-      selected: mode === "Measure_Cone",
-    },
-    {
-      type: "option",
-      icon: <FaVectorSquare />,
-      name: "Square",
-      onClick: () => handleMeasureRect(),
-      selected: mode === "Measure_Rect",
+      name: "Measure",
+      onClick: () => handleMeasure(),
+      selected: typeof mode === "string" && mode.startsWith("Measure_"),
     },
     ...(mapTools.length > 0 ? [
       { type: "label", name: "Addon tools" },
@@ -303,14 +278,16 @@ export const ToolsPanel = ({ battleMapId }) => {
     clearMode();
 
     const brush = new fabric.PencilBrush();
-    brush.color = playerColor;
-    brush.width = 3;
+    const remembered = getDrawToolSettings("Sketch");
+    brush.color = remembered.color ?? playerColor;
+    brush.width = remembered.width ?? 3;
 
     ClientMediator.sendCommand("BattleMap", "SetFreeDrawMode", {
       contextId: _battleMapId,
       overlayContent: <SketchOptions key={_battleMapId + "_Sketch"} battleMapId={_battleMapId} />,
       enabled: true,
       sketch: true,
+      visibleToOthers: remembered.visibleToOthers !== false,
       brush: brush,
     });
   };
@@ -479,67 +456,14 @@ export const ToolsPanel = ({ battleMapId }) => {
     );
   };
 
-  const handleMeasureLine = () => {
-    if (mode === "Measure_undefined") {
+  // Measure (line, radius, cone or square): MeasureOptions starts it, from its remembered settings.
+  const handleMeasure = () => {
+    if (typeof mode === "string" && mode.startsWith("Measure_")) {
       clearMode();
       return;
     }
     clearMode();
-
-    ClientMediator.sendCommand("BattleMap", "SetMeasureMode", {
-      contextId: _battleMapId,
-      enabled: true,
-      playerColor: playerColor,
-      overlayContent: <MeasureOptions key={_battleMapId + "_Measure"} battleMapId={_battleMapId} />,
-    });
-  };
-
-  const handleMeasureCircle = () => {
-    if (mode === "Measure_Circle") {
-      clearMode();
-      return;
-    }
-    clearMode();
-
-    ClientMediator.sendCommand("BattleMap", "SetMeasureMode", {
-      contextId: _battleMapId,
-      enabled: true,
-      playerColor: playerColor,
-      type: "Circle",
-      overlayContent: <MeasureOptions key={_battleMapId + "_Measure_Circle"} battleMapId={_battleMapId} />,
-    });
-  };
-
-  const handleMeasureCone = () => {
-    if (mode === "Measure_Cone") {
-      clearMode();
-      return;
-    }
-    clearMode();
-
-    ClientMediator.sendCommand("BattleMap", "SetMeasureMode", {
-      contextId: _battleMapId,
-      enabled: true,
-      playerColor: playerColor,
-      type: "Cone",
-      overlayContent: <MeasureConeOptions key={_battleMapId + "_Measure_Cone"} battleMapId={_battleMapId} />,
-    });
-  };
-
-  const handleMeasureRect = () => {
-    if (mode === "Measure_Rect") {
-      clearMode();
-      return;
-    }
-    clearMode();
-
-    ClientMediator.sendCommand("BattleMap", "SetMeasureMode", {
-      contextId: _battleMapId,
-      enabled: true,
-      playerColor: playerColor,
-      type: "Rect",
-      overlayContent: <MeasureOptions key={_battleMapId + "_Measure_Rect"} battleMapId={_battleMapId} />,
-    });
+    startMeasureTool(_battleMapId, playerColor);
   };
 
   // List

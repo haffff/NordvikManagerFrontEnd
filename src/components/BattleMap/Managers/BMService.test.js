@@ -145,6 +145,36 @@ describe('BMService measure mode', () => {
     expect(token.beforeMeasureSelectable).toBeUndefined();
   });
 
+  it('starts with the remembered options of the Measure tool that apply to its shape', async () => {
+    const service = measuringService([]);
+
+    await service.SetMeasureMode({ enabled: true, type: 'Cone', playerColor: 'red', measureObject: {},
+      options: { visibleToOthers: false, dissappearAfter: true, highlightTokens: false, coneAngle: 90 } });
+    expect(service._canvas.measure).toMatchObject({ visibleToOthers: false, dissappearAfter: true, highlightTokens: false, coneAngle: 90 });
+    service.SetMeasureMode({ enabled: false });
+
+    // A line has no area, so nothing to highlight and no angle.
+    await service.SetMeasureMode({ enabled: true, playerColor: 'red', measureObject: {}, arrowObject: {}, options: { highlightTokens: true, coneAngle: 90 } });
+    expect(service._canvas.measure.highlightTokens).toBeUndefined();
+    expect(service._canvas.measure.coneAngle).toBeUndefined();
+    service.SetMeasureMode({ enabled: false });
+  });
+
+  it('Esc leaves it, unless typing', async () => {
+    const service = measuringService([]);
+    await service.SetMeasureMode({ enabled: true, type: 'Rect', playerColor: 'red', measureObject: {} });
+
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(service._canvas.measureMode).toBe(true);
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(service._canvas.measureMode).toBeUndefined();
+    expect(service._canvas.measureEscape).toBeUndefined();
+    input.remove();
+  });
+
   it('does not complain about modes that are not on', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const service = measuringService([]);

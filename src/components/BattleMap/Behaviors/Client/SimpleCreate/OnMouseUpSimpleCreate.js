@@ -2,6 +2,7 @@ import { ActiveTransportManager as WebSocketManagerInstance } from "../../../../
 import DTOConverter from "../../../DTOConverter";
 import { MIN_BOX, MIN_RADIUS, sizingKind } from "./sizing";
 import { clearSizeReadout } from "./sizeReadout";
+import { startTextEditing } from "./textCreate";
 
 export class OnMouseUpSimpleCreateClientBehavior {
   Handle(opt, canvas, map, battleMapId) {
@@ -17,6 +18,17 @@ export class OnMouseUpSimpleCreateClientBehavior {
     ) {
       let element = canvas.previewObject;
       const kind = sizingKind(canvas.withSizing);
+
+      // A text is typed where it was placed, and saved once typed (textCreate.js).
+      if (kind === "fontSize") {
+        canvas.previewObject = null;
+        canvas.previewSpawning = false;
+        canvas.previewAnchorX = null;
+        canvas.previewAnchorY = null;
+        clearSizeReadout(canvas);
+        startTextEditing(canvas, element);
+        return;
+      }
 
       let keep = true;
       if (kind === "box") {

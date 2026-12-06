@@ -16,6 +16,14 @@ const FIELDS = {
   opacity: "number",
   style: "string",
   shape: "string",
+  visibility: "string",
+  // Text
+  fontFamily: "string",
+  // Measure and Sketch
+  visibleToOthers: "boolean",
+  keep: "boolean",
+  highlightTokens: "boolean",
+  coneAngle: "number",
 };
 
 const readAll = () => {

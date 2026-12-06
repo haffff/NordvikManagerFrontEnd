@@ -4,6 +4,10 @@ import { loadMapUnits } from "../../Helpers/mapUnits";
 import { glowTokensIn } from "../../Helpers/areaGlow";
 import { areaColors } from "../../Helpers/areaColors";
 import { endMeasure } from "../../Behaviors/Client/Measure/endMeasure";
+import { sizeLabelTemplate } from "../../Helpers/sizeLabel";
+
+const isTyping = (target) =>
+  target instanceof Element && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
 // The ruler.
 export const measureMode = {
@@ -13,6 +17,7 @@ export const measureMode = {
       args: [
         { name: 'enabled', type: 'boolean', required: true },
         { name: 'type', type: 'string', required: false },
+        { name: 'options', type: 'object', required: false },
       ],
     },
   },
@@ -28,6 +33,7 @@ export const measureMode = {
       measureObject,
       additionalObject,
       playerColor,
+      options,
     }) {
       if (isCommand && enabled === undefined) {
         return "enabled is required.";
@@ -67,18 +73,24 @@ export const measureMode = {
           });
         }
 
-        canvas.measure.measureObject = measureObject ?? new fabric.Textbox("0", {
-          left: 0,
-          top: 0,
-          width: 200,
-          height: 90,
-          fontSize: 56,
-          fill: playerColor,
-          selectable: false,
-          editable: false,
-        });
+        // The size label: one line, styled when placed (Helpers/sizeLabel.js, as Area's).
+        canvas.measure.measureObject = measureObject ?? sizeLabelTemplate();
 
         canvas.measure.additionalObject = additionalObject ?? undefined;
+
+        // What the Measure tool was last set to (visibleToOthers, dissappearAfter = keep,
+        // highlightTokens, coneAngle); only what applies to this shape.
+        const known = ["visibleToOthers", "dissappearAfter"]
+          .concat(canvas.measure.highlightTokens !== undefined ? ["highlightTokens"] : [])
+          .concat(type === "Cone" ? ["coneAngle"] : []);
+        for (const name of known) if (options?.[name] !== undefined) canvas.measure[name] = options[name];
+
+        // Esc leaves the tool, unless you're typing somewhere.
+        canvas.measureEscape = (e) => {
+          if (e.key !== "Escape" || isTyping(e.target)) return;
+          this.SetMeasureMode({ enabled: false });
+        };
+        window.addEventListener("keydown", canvas.measureEscape);
 
         canvas.measure = { ...canvas.measure, ...(await loadMapUnits(this.contextId)) };
 
@@ -104,6 +116,10 @@ export const measureMode = {
           canvas.modeType = undefined;
           canvas.measure = undefined;
           canvas.dragModeLock = false;
+          if (canvas.measureEscape) {
+            window.removeEventListener("keydown", canvas.measureEscape);
+            canvas.measureEscape = undefined;
+          }
 
           this._removePopupAndOverlay();
 

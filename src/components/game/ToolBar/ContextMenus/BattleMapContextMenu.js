@@ -326,6 +326,12 @@ export const BattleMapContextMenu = ({ width, battleMapId, canvas, children }) =
     const permissions = { [playerId]: bits };
     selectedObjects.forEach((obj) => {
       if (!obj?.id) return;
+      // Everyone's None is "GM only": the GMs' map shows it faded (gmOnly). Sent before the
+      // permission, so players who now may see it load it without the mark.
+      if (playerId === UtilityHelper.EmptyGuid && Boolean(obj.gmOnly) !== (bits === PERM_LEVEL.NONE)) {
+        obj.gmOnly = bits === PERM_LEVEL.NONE;
+        WebSocketManagerInstance.Send(CommandFactory.CreateUpdateCommand(DTOConverter.ConvertToDTOMinified(obj, ["gmOnly"])));
+      }
       WebSocketManagerInstance.Send(CommandFactory.CreateUpdatePermissionsCommand(obj.id, 'ElementModel', permissions));
     });
     // Optimistic update so checkmark reflects the change immediately.

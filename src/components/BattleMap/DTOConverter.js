@@ -42,6 +42,8 @@ export const DTOConverter = {
         dto.insideLayerIndex = object.insideLayerIndex;
         dto.mapId = object.mapId;
         dto.properties = object?.properties;
+        // On element_add: the server hides it from the players (only a GM may ask).
+        if (object.gmOnly) dto.gmOnly = true;
 
         return dto;
     },
