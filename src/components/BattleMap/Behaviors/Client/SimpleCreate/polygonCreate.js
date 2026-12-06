@@ -1,5 +1,5 @@
 import { fabric } from "fabric";
-import { ActiveTransportManager as WebSocketManagerInstance } from "../../../../../helpers/transport";
+import { sendAdd } from "../../../Helpers/mapUndo";
 import DTOConverter from "../../../DTOConverter";
 import { applyAreaUpdate } from "../../../Helpers/buildArea";
 
@@ -69,6 +69,6 @@ export function finishPolygon(canvas) {
   polygon.layer = element.layer;
   polygon.mapId = element.mapId;
   if (element.gmOnly) polygon.gmOnly = true;
-  WebSocketManagerInstance.Send({ command: "element_add", data: DTOConverter.ConvertToDTO(polygon) });
+  sendAdd(DTOConverter.ConvertToDTO(polygon));
   return true;
 }

@@ -26,6 +26,9 @@ export const DefaultShortCuts = {
   "Ctrl+V": { panel: "battlemap", command: "PasteElements", label: "Paste Elements" },
   "Ctrl+A": { panel: "battlemap", command: "SelectAll", label: "Select All" },
   "DELETE": { panel: "battlemap", command: "RemoveSelected", label: "Delete Selected" },
+  "Ctrl+Z": { panel: "battlemap", command: "Undo", label: "Undo (map)" },
+  "Ctrl+Y": { panel: "battlemap", command: "Redo", label: "Redo (map)" },
+  "Ctrl+Shift+Z": { panel: "battlemap", command: "Redo", label: "Redo (map)" },
 };
 
 // Matches the format accepted by the Central/Backend KeyboardBindings endpoints.
@@ -54,6 +57,9 @@ export const isValidBindingValue = (value) =>
 // when the browser would select the page.
 const selectsAllOnMap = (entry) => entry?.panel?.toLowerCase() === "battlemap" && entry.command === "SelectAll";
 const keyboardIsOnMap = (ev) => !!ev.target.closest?.(".nm_battleMap");
+// Undo and redo too: elsewhere Ctrl+Z is the editor's or the page's own (the action editor's).
+const MAP_ONLY_COMMANDS = ["Undo", "Redo"];
+const mapOnly = (entry) => entry?.panel?.toLowerCase() === "battlemap" && MAP_ONLY_COMMANDS.includes(entry.command);
 
 // While a KeyComboRecorder is actively capturing a combo, the game container's
 // onKeyUp still bubbles here (the recorder lives inside that div and the manager
@@ -121,6 +127,10 @@ class KeyboardEventsManager {
     if (ev.target.matches("input") || ev.target.matches("textarea")) return;
     let actionName = CreateActionName(ev);
     const entry = this.ShortCuts[actionName];
+    if (mapOnly(entry) && !keyboardIsOnMap(ev)) {
+      this.KeyboardMap[ev.key] = false;
+      return;
+    }
     if (entry !== undefined && !selectsAllOnMap(entry)) {
       ev.preventDefault();
       this.FireKeyboardEvent(actionName);
