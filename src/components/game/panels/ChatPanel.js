@@ -2,6 +2,7 @@ import * as React from "react";
 import {
   Badge,
   Box,
+  Button,
   Flex,
   Icon,
   IconButton,
@@ -311,7 +312,7 @@ const ChatBubble = React.memo(({ item, nextItem, players, currentPlayerId, gmId,
     || byAi !== Boolean(nextItem?.viaAgent || player?.isAgent);
   // Whisper / GM roll — seen only by the sender, the recipient and the GM.
   const privacy    = describePrivacy(item, { players, meId: currentPlayerId, gmId });
-  // GMs may delete a stored message (it has an id); the button shows on hover.
+  // In the GM's clear mode (onDelete set), a stored message (it has an id) shows its delete button.
   const messageId  = messageIdOf(item);
   const deletable  = Boolean(onDelete && messageId);
 
@@ -324,7 +325,8 @@ const ChatBubble = React.memo(({ item, nextItem, players, currentPlayerId, gmId,
       )}
       {/* Bubble */}
       <Box
-        px="10px"
+        pl="10px"
+        pr={deletable ? "28px" : "10px"}
         py="7px"
         mx="8px"
         borderRadius="6px"
@@ -336,25 +338,21 @@ const ChatBubble = React.memo(({ item, nextItem, players, currentPlayerId, gmId,
         color="var(--nordvik-text-color)"
         wordBreak="break-word"
         position={deletable ? "relative" : undefined}
-        className={[isSelf ? "nm_chatMessage nm_chatMessage_own" : "nm_chatMessage", deletable && "group"].filter(Boolean).join(" ")}
+        className={isSelf ? "nm_chatMessage nm_chatMessage_own" : "nm_chatMessage"}
       >
         <ChatMessageContent item={item} />
         {deletable && (
           <IconButton
             size="2xs"
-            variant="ghost"
+            variant="subtle"
+            colorPalette="red"
             aria-label="Delete message"
             title="Delete this message for everyone"
             position="absolute"
-            top="2px"
-            right="2px"
+            top="4px"
+            right="4px"
             minW="18px"
             h="18px"
-            color={TEXT_MUTED}
-            opacity={0}
-            _groupHover={{ opacity: 1 }}
-            _focusVisible={{ opacity: 1 }}
-            _hover={{ color: "var(--nordvik-text-color)" }}
             onClick={() => onDelete(messageId)}
           >
             <Icon as={FaTimes} boxSize="10px" />
@@ -431,6 +429,10 @@ export const ChatPanel = () => {
   const searchActive = !!(filter || from);
   // GMs and co-GMs (Edit on the game) may clean up the chat; the server checks the same.
   const { canEditGame } = usePermissions();
+  // Clear mode (the broom): only while it's on do messages show their delete buttons, so a
+  // stray click in play never deletes anything.
+  const [clearMode, setClearMode] = React.useState(false);
+  const cleaning = canEditGame && clearMode;
 
   // Stable refs so callbacks never go stale
   const loadedPagesRef = React.useRef(0);
@@ -567,6 +569,7 @@ export const ChatPanel = () => {
   const clearChat = React.useCallback(() => {
     if (!window.confirm("Clear the chat? Every message is deleted for everyone, including rolls and whispers.")) return;
     WebSocketManagerInstance.Send({ command: "chat_clear", data: null });
+    setClearMode(false);
   }, []);
 
   // ── Player settings update (no state mutation) ──────────────────────────────
@@ -698,7 +701,7 @@ export const ChatPanel = () => {
                 currentPlayerId={currentPlayerId}
                 gmId={gmId}
                 onWhisper={startWhisper}
-                onDelete={canEditGame ? deleteMessage : undefined}
+                onDelete={cleaning ? deleteMessage : undefined}
               />
             ))
           )}
@@ -709,6 +712,31 @@ export const ChatPanel = () => {
             </Flex>
           )}
         </Flex>
+
+        {cleaning && (
+          <Flex
+            data-testid="chat-clear-mode"
+            alignItems="center"
+            gap="8px"
+            px="10px"
+            py="5px"
+            flexShrink={0}
+            bg="rgba(220, 60, 60, 0.12)"
+            borderTopWidth="1px"
+            borderColor="rgba(220, 60, 60, 0.45)"
+          >
+            <Icon as={FaBroom} color="red.300" boxSize="12px" />
+            <Text fontSize="12px" color="var(--nordvik-text-color)" flex={1}>
+              Clear mode: click × on a message to delete it for everyone.
+            </Text>
+            <Button size="2xs" variant="subtle" colorPalette="red" onClick={clearChat}>
+              Clear all
+            </Button>
+            <Button size="2xs" variant="ghost" onClick={() => setClearMode(false)}>
+              Done
+            </Button>
+          </Flex>
+        )}
 
         <Separator borderColor={BORDER_CLR} />        {/* Compose area */}
         <Flex
@@ -817,15 +845,17 @@ export const ChatPanel = () => {
           {canEditGame && (
             <IconButton
               size="sm"
-              variant="ghost"
-              aria-label="Clear chat"
-              title="Clear chat for everyone"
+              variant={clearMode ? "solid" : "ghost"}
+              colorPalette={clearMode ? "red" : undefined}
+              aria-label="Clear mode"
+              aria-pressed={clearMode}
+              title={clearMode ? "Clear mode is on: click to turn it off" : "Clear mode: delete chat messages"}
               alignSelf="flex-end"
               mb="1px"
               ml="4px"
               flexShrink={0}
-              color={TEXT_MUTED}
-              onClick={clearChat}
+              color={clearMode ? undefined : TEXT_MUTED}
+              onClick={() => setClearMode((on) => !on)}
             >
               <Icon as={FaBroom} />
             </IconButton>

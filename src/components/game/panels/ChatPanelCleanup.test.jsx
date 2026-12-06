@@ -2,8 +2,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, act, fireEvent } from '@testing-library/react';
 import { Provider } from '../../ui/provider';
 
-// GMs (and co-GMs) clean up the chat: delete one message, or clear it all for everyone. The
-// server deletes and tells every chat (chat_remove / chat_clear); players get no buttons.
+// GMs (and co-GMs) clean up the chat in clear mode (the broom): delete one message, or clear it
+// all for everyone. Outside clear mode there are no delete buttons, and players get none. The
+// server deletes and tells every chat (chat_remove / chat_clear).
 
 const game = vi.hoisted(() => ({ canEditGame: false, subscribers: new Map(), sent: [] }));
 
@@ -64,31 +65,62 @@ describe('ChatPanel clean-up', () => {
     game.canEditGame = false;
     await openChat();
 
-    expect(screen.queryByLabelText('Clear chat')).toBeNull();
+    expect(screen.queryByLabelText('Clear mode')).toBeNull();
     expect(screen.queryByLabelText('Delete message')).toBeNull();
   });
 
-  it('lets the GM delete one message', async () => {
+  it('shows the GM no delete buttons until clear mode is on', async () => {
+    game.canEditGame = true;
+    await openChat();
+    const broom = screen.getByLabelText('Clear mode');
+
+    expect(screen.queryByLabelText('Delete message')).toBeNull();
+    expect(broom.getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(broom);
+    expect(broom.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('chat-clear-mode')).toBeTruthy();
+    expect(screen.getAllByLabelText('Delete message')).toHaveLength(2);
+
+    fireEvent.click(broom);
+    expect(screen.queryByLabelText('Delete message')).toBeNull();
+    expect(screen.queryByTestId('chat-clear-mode')).toBeNull();
+  });
+
+  it('lets the GM delete one message in clear mode', async () => {
     game.canEditGame = true;
     await openChat();
 
-    expect(screen.getAllByLabelText('Delete message')).toHaveLength(2);
+    fireEvent.click(screen.getByLabelText('Clear mode'));
     fireEvent.click(screen.getAllByLabelText('Delete message')[1]);
 
     expect(game.sent).toEqual([{ command: 'chat_remove', data: 'm1' }]);
   });
 
-  it('clears the chat for everyone once the GM confirms', async () => {
+  it('turns clear mode off with Done', async () => {
+    game.canEditGame = true;
+    await openChat();
+
+    fireEvent.click(screen.getByLabelText('Clear mode'));
+    fireEvent.click(screen.getByText('Done'));
+
+    expect(screen.queryByLabelText('Delete message')).toBeNull();
+  });
+
+  it('clears the chat for everyone once the GM confirms Clear all, and leaves clear mode', async () => {
     game.canEditGame = true;
     await openChat();
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    fireEvent.click(screen.getByLabelText('Clear mode'));
 
-    fireEvent.click(screen.getByLabelText('Clear chat'));
+    fireEvent.click(screen.getByText('Clear all'));
     expect(game.sent).toEqual([]);
+    expect(screen.getByTestId('chat-clear-mode')).toBeTruthy();
 
-    fireEvent.click(screen.getByLabelText('Clear chat'));
+    fireEvent.click(screen.getByText('Clear all'));
     expect(confirm).toHaveBeenCalledTimes(2);
     expect(game.sent).toEqual([{ command: 'chat_clear', data: null }]);
+    expect(screen.queryByTestId('chat-clear-mode')).toBeNull();
   });
 
   it('drops what the server says was deleted', async () => {
@@ -108,6 +140,7 @@ describe('ChatPanel clean-up', () => {
     game.canEditGame = true;
     await openChat();
 
+    fireEvent.click(screen.getByLabelText('Clear mode'));
     push({ command: 'chat_push', playerId: 'ana', data: 'live one', messageId: 'm3' });
     await screen.findByText('live one');
     fireEvent.click(screen.getAllByLabelText('Delete message')[0]);
