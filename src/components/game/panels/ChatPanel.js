@@ -13,6 +13,9 @@ import * as Dockable from "@hlorenzi/react-dockable";
 import { FaSearch } from "@react-icons/all-files/fa/FaSearch";
 import { FaPaperPlane } from "@react-icons/all-files/fa/FaPaperPlane";
 import { FaDiceD20 } from "@react-icons/all-files/fa/FaDiceD20";
+import { FaBroom } from "@react-icons/all-files/fa/FaBroom";
+import { FaTimes } from "@react-icons/all-files/fa/FaTimes";
+import { usePermissions } from "../../../contexts/PermissionsContext";
 import { Tooltip } from "../../ui/tooltip";
 import { PopoverRoot, PopoverTrigger, PopoverContent, PopoverBody } from "../../ui/popover";
 import DiceRoller from "../dice/DiceRoller";
@@ -55,6 +58,22 @@ const TEXT_MUTED = themeColors.textMuted;
 // Exported for direct unit testing — otherwise module-private.
 export const stampKey  = (item) => ({ ...item, _reactKey: item?.id ?? item?.Id ?? UtilityHelper.GenerateUUID() });
 export const stampKeys = (items) => (items ?? []).map(stampKey);
+
+// The stored message's id: history has it as id; a live chat_push carries it as messageId
+// (older GM servers send none, and local "/c" results have none: those can't be deleted).
+export const messageIdOf = (item) => item?.id ?? item?.Id ?? item?.messageId ?? null;
+
+/** The chat after a chat_* push: a new message, one the GM deleted, or the GM's clear. */
+export const applyChatEvent = (items, event) => {
+  switch (event?.command) {
+    case "chat_remove":
+      return items.filter((item) => messageIdOf(item) !== event.data);
+    case "chat_clear":
+      return [];
+    default:
+      return [stampKey(event?.messageId ? { ...event, id: event.messageId } : event), ...items];
+  }
+};
 
 // ── Command autocompletion ────────────────────────────────────────────────────
 // Parses the textarea value whenever it starts with "/c " and shows a floating
@@ -282,7 +301,7 @@ function useCommandAutocomplete(message, setMessage, textareaRef, players, meId)
 // Renders one message bubble. The sender attribution row appears below the
 // last consecutive message in each player's run (i.e. when nextItem is from
 // a different player).
-const ChatBubble = React.memo(({ item, nextItem, players, currentPlayerId, gmId, onWhisper }) => {
+const ChatBubble = React.memo(({ item, nextItem, players, currentPlayerId, gmId, onWhisper, onDelete }) => {
   const player     = players.find((y) => y.id === item.playerId);
   const isSelf     = player !== undefined && player.id === currentPlayerId;
   // Sent by an AI: a tool call (MCP, the assistant) or an AI player. The server sets viaAgent.
@@ -292,6 +311,9 @@ const ChatBubble = React.memo(({ item, nextItem, players, currentPlayerId, gmId,
     || byAi !== Boolean(nextItem?.viaAgent || player?.isAgent);
   // Whisper / GM roll — seen only by the sender, the recipient and the GM.
   const privacy    = describePrivacy(item, { players, meId: currentPlayerId, gmId });
+  // GMs may delete a stored message (it has an id); the button shows on hover.
+  const messageId  = messageIdOf(item);
+  const deletable  = Boolean(onDelete && messageId);
 
   return (
     <Flex direction="column" gap="4px">
@@ -302,7 +324,6 @@ const ChatBubble = React.memo(({ item, nextItem, players, currentPlayerId, gmId,
       )}
       {/* Bubble */}
       <Box
-        className={isSelf ? "nm_chatMessage nm_chatMessage_own" : "nm_chatMessage"}
         px="10px"
         py="7px"
         mx="8px"
@@ -314,8 +335,31 @@ const ChatBubble = React.memo(({ item, nextItem, players, currentPlayerId, gmId,
         fontSize="13px"
         color="var(--nordvik-text-color)"
         wordBreak="break-word"
+        position={deletable ? "relative" : undefined}
+        className={[isSelf ? "nm_chatMessage nm_chatMessage_own" : "nm_chatMessage", deletable && "group"].filter(Boolean).join(" ")}
       >
         <ChatMessageContent item={item} />
+        {deletable && (
+          <IconButton
+            size="2xs"
+            variant="ghost"
+            aria-label="Delete message"
+            title="Delete this message for everyone"
+            position="absolute"
+            top="2px"
+            right="2px"
+            minW="18px"
+            h="18px"
+            color={TEXT_MUTED}
+            opacity={0}
+            _groupHover={{ opacity: 1 }}
+            _focusVisible={{ opacity: 1 }}
+            _hover={{ color: "var(--nordvik-text-color)" }}
+            onClick={() => onDelete(messageId)}
+          >
+            <Icon as={FaTimes} boxSize="10px" />
+          </IconButton>
+        )}
       </Box>
 
       {/* Sender label — on the last message in a consecutive run, and on every roll */}          {showSender && (
@@ -385,6 +429,8 @@ export const ChatPanel = () => {
   const [searchOpen,      setSearchOpen     ] = React.useState(false);
   const [loading,         setLoading        ] = React.useState(true);
   const searchActive = !!(filter || from);
+  // GMs and co-GMs (Edit on the game) may clean up the chat; the server checks the same.
+  const { canEditGame } = usePermissions();
 
   // Stable refs so callbacks never go stale
   const loadedPagesRef = React.useRef(0);
@@ -505,7 +551,22 @@ export const ChatPanel = () => {
 
   // ── Incoming WS chat message ────────────────────────────────────────────────
   const onChatMessage = React.useCallback((event) => {
-    setItems((prev) => [stampKey(event), ...prev]);
+    setItems((prev) => applyChatEvent(prev, event));
+    // After a clear, older pages are gone too.
+    if (event?.command === "chat_clear") {
+      setReachedTop(false);
+      setLoadedPages(0);
+    }
+  }, []);
+
+  // ── GM clean-up: the server deletes, then tells everyone's chat ─────────────
+  const deleteMessage = React.useCallback((messageId) => {
+    WebSocketManagerInstance.Send({ command: "chat_remove", data: messageId });
+  }, []);
+
+  const clearChat = React.useCallback(() => {
+    if (!window.confirm("Clear the chat? Every message is deleted for everyone, including rolls and whispers.")) return;
+    WebSocketManagerInstance.Send({ command: "chat_clear", data: null });
   }, []);
 
   // ── Player settings update (no state mutation) ──────────────────────────────
@@ -536,7 +597,12 @@ export const ChatPanel = () => {
       if (!x || x.length === 0) {
         setReachedTop(true);
       } else {
-        setItems((prev) => [...prev, ...stampKeys(x)]);
+        // Pages count from the newest message, so ones that arrived since push older ones a
+        // page further: skip what's already shown.
+        setItems((prev) => {
+          const shown = new Set(prev.map(messageIdOf).filter(Boolean));
+          return [...prev, ...stampKeys(x.filter((item) => !shown.has(messageIdOf(item))))];
+        });
         setLoadedPages(nextPage);
       }
     } catch (err) {
@@ -632,6 +698,7 @@ export const ChatPanel = () => {
                 currentPlayerId={currentPlayerId}
                 gmId={gmId}
                 onWhisper={startWhisper}
+                onDelete={canEditGame ? deleteMessage : undefined}
               />
             ))
           )}
@@ -746,6 +813,23 @@ export const ChatPanel = () => {
               </PopoverBody>
             </PopoverContent>
           </PopoverRoot>
+
+          {canEditGame && (
+            <IconButton
+              size="sm"
+              variant="ghost"
+              aria-label="Clear chat"
+              title="Clear chat for everyone"
+              alignSelf="flex-end"
+              mb="1px"
+              ml="4px"
+              flexShrink={0}
+              color={TEXT_MUTED}
+              onClick={clearChat}
+            >
+              <Icon as={FaBroom} />
+            </IconButton>
+          )}
 
           <Tooltip content="Send (Enter)" openDelay={300}>
             <IconButton
