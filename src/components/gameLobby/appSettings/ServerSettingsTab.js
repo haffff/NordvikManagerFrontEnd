@@ -7,6 +7,7 @@ import WebHelper from "../../../helpers/WebHelper";
 import { showError } from "./serverErrors";
 import { UpdateSection } from "./UpdateSection";
 import { AssistantSection } from "./AssistantSection";
+import { McpSection } from "./McpSection";
 
 /**
  * One list setting: entries from appsettings (locked, shown with a lock) and the ones saved
@@ -244,6 +245,9 @@ export const ServerSettingsTab = () => {
 
       {/* an older server has no assistant */}
       {settings.assistant && <AssistantSection assistant={settings.assistant} canEdit={canEdit} onSaved={apply} />}
+
+      {/* an older server has no MCP settings */}
+      {settings.mcp && <McpSection mcp={settings.mcp} canEdit={canEdit} onSaved={apply} />}
 
       <Section title="Addon registry">
         <Text fontSize="sm" color="fg.muted">
