@@ -9,7 +9,7 @@ import { drawLayerOf } from "./layerVisibility";
 //    selectable there).
 // 2. The layer view (setLayerView, from layerVisibility.layerView): elements on
 //    hidden layers aren't drawn, clicked or rectangle-selected; elements on dimmed
-//    (GM-only, for the GM) layers are drawn faded.
+//    (GM-only, for the GM) layers are drawn faded, and so are GM-only elements (gmOnly).
 //
 // Hooks Fabric's drawing and hit tests, so both follow layer switches and flag
 // changes without keeping `evented`/`visible`/`opacity` in step on every element.
@@ -63,7 +63,7 @@ export function installLayerTargeting(canvas) {
       if (!obj || !canDraw(obj)) continue;
       const layer = view ? drawLayerOf(obj) : undefined;
       if (view?.hidden.has(layer)) continue;
-      if (view?.dimmed.has(layer)) {
+      if (obj.gmOnly || view?.dimmed.has(layer)) {
         ctx.save();
         ctx.globalAlpha *= DIMMED_ALPHA;
         obj.render(ctx);

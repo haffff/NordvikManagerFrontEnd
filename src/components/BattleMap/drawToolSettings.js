@@ -16,6 +16,7 @@ const FIELDS = {
   opacity: "number",
   style: "string",
   shape: "string",
+  visibility: "string",
 };
 
 const readAll = () => {

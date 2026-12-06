@@ -2,10 +2,16 @@ import { fabric } from "fabric";
 import ClientMediator from "../../../../../ClientMediator";
 import { sizingKind } from "./sizing";
 import { addPolygonPoint, polygonInProgress } from "./polygonCreate";
+import { finishTextEditing, textInProgress } from "./textCreate";
 
 export class OnMouseDownSimpleCreateClientBehavior {
   Handle(opt, canvas, map, battleMapId) {
     if (canvas.simpleCreateMode && canvas.simpleCreateElement) {
+      // Typing a text: a click anywhere ends it (and saves it); it doesn't start another.
+      if (textInProgress(canvas)) {
+        finishTextEditing(canvas);
+        return;
+      }
       // A right-click leaves the tool.
       if (opt?.e?.button === 2) {
         ClientMediator.sendCommand("BattleMap", "SetSimpleCreateMode", { contextId: battleMapId, enabled: false });

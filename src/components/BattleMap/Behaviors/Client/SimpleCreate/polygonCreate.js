@@ -68,6 +68,7 @@ export function finishPolygon(canvas) {
   const polygon = new fabric.Polygon(points, styleOf(element));
   polygon.layer = element.layer;
   polygon.mapId = element.mapId;
+  if (element.gmOnly) polygon.gmOnly = true;
   WebSocketManagerInstance.Send({ command: "element_add", data: DTOConverter.ConvertToDTO(polygon) });
   return true;
 }

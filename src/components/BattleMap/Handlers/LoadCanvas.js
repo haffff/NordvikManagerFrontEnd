@@ -115,6 +115,8 @@ export default function createLoadCanvas(deps) {
           playerId: this.playerId,
           resourceId: this.resourceId,
           resourceKey: this.resourceKey,
+          // Drawn for the GMs only (the server gives players no Read on it); faded on their map.
+          gmOnly: this.gmOnly,
         });
       };
     })(fabric.Object.prototype.toObject);

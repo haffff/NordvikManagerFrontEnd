@@ -106,6 +106,10 @@ class BMQueryService {
         description: 'Returns the current snap-align mode string (e.g. "grid", "object").',
         args: [],
       },
+      GetPaintEraser: {
+        description: "Whether Paint's eraser is on (SetPaintEraser).",
+        args: [],
+      },
       GetSketchOptions: {
         description: 'Returns the sketch-mode options ({ visibleToOthers }), or undefined when not sketching.',
         args: [],
@@ -219,6 +223,10 @@ class BMQueryService {
 
   GetMeasureOptions() {
     return this._canvas.measure;
+  }
+
+  GetPaintEraser() {
+    return Boolean(this._canvas.paintEraser);
   }
 
   GetSketchOptions() {

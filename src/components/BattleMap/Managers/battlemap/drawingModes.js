@@ -1,6 +1,8 @@
 import { fabric } from "fabric";
 import ClientMediator from "../../../../ClientMediator";
 import { cleanSketches, undoSketch } from "../../Behaviors/Client/Draw/sketches";
+import { eraseAt } from "../../Behaviors/Client/Draw/paintEraser";
+import { finishTextEditing } from "../../Behaviors/Client/SimpleCreate/textCreate";
 import { isGrabbableDrawing } from "../../Behaviors/Client/SimpleCreate/grabbable";
 import { cancelPolygon, finishPolygon, polygonInProgress, undoPolygonPoint } from "../../Behaviors/Client/SimpleCreate/polygonCreate";
 import { clearSizeReadout } from "../../Behaviors/Client/SimpleCreate/sizeReadout";
@@ -28,6 +30,10 @@ export const drawingModes = {
         { name: 'type', type: 'string', required: false },
         { name: 'withSizing', type: 'string|boolean', required: false },
       ],
+    },
+    SetPaintEraser: {
+      description: "With Paint on: enabled true erases (dragging over a paint stroke removes it), false paints again.",
+      args: [{ name: 'enabled', type: 'boolean', required: true }],
     },
     UndoSketch: {
       description: "Removes the current player's last sketch, for everyone.",
@@ -96,6 +102,7 @@ export const drawingModes = {
         });
       } else {
         if (canvas.freeDrawMode) {
+          this.SetPaintEraser({ enabled: false });
           canvas.modeLock = undefined;
           canvas.freeDrawMode = undefined;
           // The sketches themselves stay on the map; only drawing new ones stops.
@@ -202,6 +209,8 @@ export const drawingModes = {
         });
       } else {
         if (canvas.simpleCreateMode) {
+          // A text being typed is kept (saved) when the tool closes.
+          finishTextEditing(canvas);
           canvas.modeLock = undefined;
           canvas.simpleCreateMode = undefined;
           canvas.simpleCreateElement = undefined;
@@ -240,6 +249,40 @@ export const drawingModes = {
             type: undefined,
           });
         }
+      }
+    },
+
+    // Paint's eraser: fabric's drawing stops, a press or drag removes the strokes it passes over.
+    SetPaintEraser({ enabled }) {
+      const canvas = this._canvas;
+      if (enabled) {
+        if (!canvas.freeDrawMode || canvas.freeDrawSketch || canvas.paintEraser) return;
+        canvas.isDrawingMode = false;
+        canvas.defaultCursor = "cell";
+        canvas.hoverCursor = "cell";
+        let pressed = false;
+        const at = (opt) => canvas.getPointer(opt.e);
+        canvas.paintEraser = {
+          down: (opt) => {
+            if (opt?.e?.button === 2) return;
+            pressed = true;
+            eraseAt(canvas, at(opt));
+          },
+          move: (opt) => { if (pressed) eraseAt(canvas, at(opt)); },
+          up: () => { pressed = false; },
+        };
+        canvas.on("mouse:down", canvas.paintEraser.down);
+        canvas.on("mouse:move", canvas.paintEraser.move);
+        canvas.on("mouse:up", canvas.paintEraser.up);
+      } else if (canvas.paintEraser) {
+        canvas.off("mouse:down", canvas.paintEraser.down);
+        canvas.off("mouse:move", canvas.paintEraser.move);
+        canvas.off("mouse:up", canvas.paintEraser.up);
+        canvas.paintEraser = undefined;
+        canvas.erasedIds = undefined;
+        canvas.defaultCursor = "default";
+        canvas.hoverCursor = "move";
+        if (canvas.freeDrawMode) canvas.isDrawingMode = true;
       }
     },
 

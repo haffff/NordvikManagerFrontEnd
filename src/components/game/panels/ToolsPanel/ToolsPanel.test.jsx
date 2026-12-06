@@ -34,7 +34,8 @@ vi.mock('../../../../ClientMediator', () => ({
 
 import { ToolsPanel } from './ToolsPanel';
 import { AddTextOptions } from './AddTextOptions';
-import { AreaOptions } from './AreaOptions';
+import { AreaOptions, areaToolSettings, buildAreaElement } from './AreaOptions';
+import { DrawOptions } from './DrawOptions';
 
 beforeEach(() => {
   dims = { width: 300, height: 800 };
@@ -123,6 +124,47 @@ describe('Area options', () => {
     expect(element).toMatchObject({ fill: 'rgba(200,0,0,1)', stroke: 'rgba(0,0,0,1)', strokeDashArray: null });
     expect(sendCommandAsync).not.toHaveBeenCalled();
     expect(JSON.parse(localStorage.getItem('nm_drawToolSettings')).Area.style).toBe('solid');
+  });
+});
+
+describe('Area options — GM only', () => {
+  const asGm = (gm, element = {}) =>
+    sendCommand.mockImplementation((panel, command) =>
+      command === 'GetIsGM' ? gm : command === 'GetCreateElement' ? element : undefined);
+
+  it('a GM may make the next areas GM only: marked on the shape, and remembered', async () => {
+    const element = {};
+    asGm(true, element);
+    renderWithProviders(<AreaOptions battleMapId="bm-1" fallbackColor="rgba(200,0,0,1)" />);
+
+    await userEvent.click(screen.getByRole('button', { name: /^GM only/ }));
+
+    expect(element.gmOnly).toBe(true);
+    expect(JSON.parse(localStorage.getItem('nm_drawToolSettings')).Area.visibility).toBe('gm');
+    await userEvent.click(screen.getByRole('button', { name: 'Everyone' }));
+    expect(element.gmOnly).toBeUndefined();
+  });
+
+  it('a player has no such choice, and a remembered GM only is not applied for them', () => {
+    localStorage.setItem('nm_drawToolSettings', JSON.stringify({ Area: { visibility: 'gm' } }));
+    asGm(false);
+    renderWithProviders(<AreaOptions battleMapId="bm-1" fallbackColor="rgba(200,0,0,1)" />);
+
+    expect(screen.queryByRole('group', { name: 'Visible to' })).toBeNull();
+    expect(buildAreaElement(areaToolSettings()).element.gmOnly).toBeUndefined();
+  });
+});
+
+describe('Paint options — eraser', () => {
+  it('Eraser turns the eraser on, Brush paints again', async () => {
+    renderWithProviders(<DrawOptions battleMapId="bm-1" />);
+
+    await userEvent.click(screen.getByRole('button', { name: /^Eraser/ }));
+    expect(sendCommand).toHaveBeenCalledWith('BattleMap', 'SetPaintEraser', { contextId: 'bm-1', enabled: true });
+    expect(screen.queryByRole('textbox', { name: 'Brush width' })).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Brush' }));
+    expect(sendCommand).toHaveBeenCalledWith('BattleMap', 'SetPaintEraser', { contextId: 'bm-1', enabled: false });
   });
 });
 
