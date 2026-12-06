@@ -14,12 +14,20 @@ export const AI_APPS = [
   {
     id: "claude-desktop",
     name: "Claude Desktop",
-    where: "Settings → Developer → Edit Config (claude_desktop_config.json), then restart Claude. Needs Node.js:",
+    // The menus moved between versions (Settings → Developer → Edit Config; newer ones under
+    // Extensions), so the file itself. Not "Add custom connector": Anthropic's servers reach
+    // those, so they need a public https address, and they sign in with OAuth, not a token.
+    where:
+      "Put this in claude_desktop_config.json (create it if it's missing): %APPDATA%\\Claude\\ on Windows, " +
+      "~/Library/Application Support/Claude/ on macOS (or Claude's own Settings → Developer → Edit Config). " +
+      "Then quit Claude completely (on Windows also from the tray) and start it again. Needs Node.js. " +
+      "\"Add custom connector\" won't work for this: it needs a public https address.",
     snippet: (url, token) => JSON.stringify({
       mcpServers: {
         [MCP_SERVER_NAME]: {
           command: "npx",
-          args: ["-y", "mcp-remote", url, "--header", `Authorization:Bearer ${token}`],
+          // mcp-remote refuses plain http unless told (it allows it only for localhost).
+          args: ["-y", "mcp-remote", url, "--header", `Authorization:Bearer ${token}`, ...(/^http:/i.test(url) ? ["--allow-http"] : [])],
         },
       },
     }, null, 2),
