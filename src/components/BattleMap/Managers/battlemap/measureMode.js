@@ -5,6 +5,9 @@ import { glowTokensIn } from "../../Helpers/areaGlow";
 import { areaColors } from "../../Helpers/areaColors";
 import { endMeasure } from "../../Behaviors/Client/Measure/endMeasure";
 
+const isTyping = (target) =>
+  target instanceof Element && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+
 // The ruler.
 export const measureMode = {
   meta: {
@@ -13,6 +16,7 @@ export const measureMode = {
       args: [
         { name: 'enabled', type: 'boolean', required: true },
         { name: 'type', type: 'string', required: false },
+        { name: 'options', type: 'object', required: false },
       ],
     },
   },
@@ -28,6 +32,7 @@ export const measureMode = {
       measureObject,
       additionalObject,
       playerColor,
+      options,
     }) {
       if (isCommand && enabled === undefined) {
         return "enabled is required.";
@@ -80,6 +85,20 @@ export const measureMode = {
 
         canvas.measure.additionalObject = additionalObject ?? undefined;
 
+        // What the Measure tool was last set to (visibleToOthers, dissappearAfter = keep,
+        // highlightTokens, coneAngle); only what applies to this shape.
+        const known = ["visibleToOthers", "dissappearAfter"]
+          .concat(canvas.measure.highlightTokens !== undefined ? ["highlightTokens"] : [])
+          .concat(type === "Cone" ? ["coneAngle"] : []);
+        for (const name of known) if (options?.[name] !== undefined) canvas.measure[name] = options[name];
+
+        // Esc leaves the tool, unless you're typing somewhere.
+        canvas.measureEscape = (e) => {
+          if (e.key !== "Escape" || isTyping(e.target)) return;
+          this.SetMeasureMode({ enabled: false });
+        };
+        window.addEventListener("keydown", canvas.measureEscape);
+
         canvas.measure = { ...canvas.measure, ...(await loadMapUnits(this.contextId)) };
 
         this._addPopupAndOverlay(overlayContent, popupContent);
@@ -104,6 +123,10 @@ export const measureMode = {
           canvas.modeType = undefined;
           canvas.measure = undefined;
           canvas.dragModeLock = false;
+          if (canvas.measureEscape) {
+            window.removeEventListener("keydown", canvas.measureEscape);
+            canvas.measureEscape = undefined;
+          }
 
           this._removePopupAndOverlay();
 

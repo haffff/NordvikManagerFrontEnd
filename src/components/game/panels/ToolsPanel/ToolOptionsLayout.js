@@ -4,15 +4,18 @@ import { IoMdClose } from "@react-icons/all-files/io/IoMdClose";
 import DListItemButton from "../../../uiComponents/base/List/ListItemDetails/DListItemButton";
 import { HelpIcon } from "../../../uiComponents/base/HelpIcon";
 
-// The Draw tools' option panels (Area, Text, Paint), shown over the map while a tool is on:
-// one setting per row, its name on the left and the control on the right; Exit below.
+// The Draw and Measure tools' option panels (Area, Text, Paint, Measure, Sketch), shown over
+// the map while a tool is on:
+// one setting per row, its name on the left and the control on the right; below, the
+// tool's own buttons (actions: Undo, Clean...) and Exit.
 
-export const ToolOptions = ({ className, onExit, children }) => (
+export const ToolOptions = ({ className, onExit, actions, children }) => (
   <Box className={className} minW="220px">
     <Grid templateColumns="auto 1fr" columnGap={3} rowGap={2} alignItems="center">
       {children}
     </Grid>
-    <HStack justify="flex-end" mt={2}>
+    <HStack justify="flex-end" mt={2} gap={1} wrap="wrap">
+      {actions}
       <DListItemButton label="Exit" icon={IoMdClose} color="red" variant="elevated" onClick={onExit} />
     </HStack>
   </Box>

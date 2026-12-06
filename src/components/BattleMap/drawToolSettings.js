@@ -19,6 +19,11 @@ const FIELDS = {
   visibility: "string",
   // Text
   fontFamily: "string",
+  // Measure and Sketch
+  visibleToOthers: "boolean",
+  keep: "boolean",
+  highlightTokens: "boolean",
+  coneAngle: "number",
 };
 
 const readAll = () => {

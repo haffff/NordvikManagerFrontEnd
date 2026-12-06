@@ -10,6 +10,11 @@ import { endMeasure, isMeasurePress } from "./endMeasure";
 // Cone or Rect, drawn as markers are (Helpers/buildArea.js) — plus the text next to it.
 export class OnMouseDownMeasureStartClientBehavior {
   Handle(opt, canvas, map, battleMapId) {
+    // A right-click leaves the tool, as with the Draw tools.
+    if (canvas.measureMode && opt?.e?.button === 2) {
+      ClientMediator.sendCommand("BattleMap", "SetMeasureMode", { contextId: battleMapId, enabled: false });
+      return;
+    }
     if (!(canvas.measureMode && canvas.measure) || !isMeasurePress(opt.e)) return;
     // One left over (its release never came) would stay on the map for good.
     endMeasure(canvas, battleMapId);
