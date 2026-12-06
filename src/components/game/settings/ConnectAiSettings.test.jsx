@@ -7,12 +7,14 @@ import { ConnectAiSettings } from './ConnectAiSettings';
 import { ActiveWebHelper } from '../../../helpers/transport';
 import { useGameHostInfo } from '../../../host/hostInfo';
 import { toaster } from '../../ui/toaster';
+import { downloadClaudeDesktopExtension } from './claudeDesktop/claudeDesktopExtension';
 
 vi.mock('../../../helpers/transport', () => ({
   ActiveWebHelper: { GameId: 'game-1', getAsync: vi.fn(), postAsync: vi.fn() },
 }));
 vi.mock('../../../host/hostInfo', async (original) => ({ ...(await original()), useGameHostInfo: vi.fn() }));
 vi.mock('../../ui/toaster', () => ({ toaster: { create: vi.fn() } }));
+vi.mock('./claudeDesktop/claudeDesktopExtension', () => ({ downloadClaudeDesktopExtension: vi.fn() }));
 
 const familiar = { id: 'agent-1', name: 'Familiar', isAgent: true };
 const me = { id: 'me', name: 'Alice', isAgent: false };
@@ -68,6 +70,22 @@ describe('ConnectAiSettings', () => {
 
     await user.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.queryByText('nmat_secret-token')).not.toBeInTheDocument();
+  });
+
+  it('offers Claude Desktop as a download that asks for the token, the setup by hand below', async () => {
+    const user = userEvent.setup();
+    serve();
+    ActiveWebHelper.postAsync.mockResolvedValue({ status: 200, body: created });
+    renderWithProviders(<ConnectAiSettings />);
+
+    await waitFor(() => expect(screen.getByLabelText('Act as').options.length).toBe(2));
+    await user.click(screen.getByRole('button', { name: 'Make connection' }));
+    await user.click(await screen.findByRole('tab', { name: 'Claude Desktop' }));
+    await user.click(await screen.findByRole('button', { name: /Download for Claude Desktop/ }));
+
+    expect(downloadClaudeDesktopExtension).toHaveBeenCalledWith(mcpUrl, created.info);
+    expect(screen.getByText(/paste the token above/)).toBeInTheDocument();
+    expect(screen.getByText('Or set it up by hand')).toBeInTheDocument();
   });
 
   it("reports a refused connection with the server's reason", async () => {
