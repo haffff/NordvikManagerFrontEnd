@@ -1,6 +1,7 @@
 import { ActiveTransportManager as WebSocketManagerInstance } from "../../../../../helpers/transport";
 import DTOConverter from "../../../DTOConverter";
 import { MIN_BOX, MIN_RADIUS, sizingKind } from "./sizing";
+import { clearSizeReadout } from "./sizeReadout";
 
 export class OnMouseUpSimpleCreateClientBehavior {
   Handle(opt, canvas, map, battleMapId) {
@@ -44,6 +45,7 @@ export class OnMouseUpSimpleCreateClientBehavior {
       }
 
       canvas.remove(element);
+      clearSizeReadout(canvas);
       canvas.previewObject = null;
       canvas.previewSpawning = false;
       canvas.previewAnchorX = null;

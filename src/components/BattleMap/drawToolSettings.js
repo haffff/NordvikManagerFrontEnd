@@ -1,4 +1,4 @@
-// What each Draw tool (Tools panel: Rectangle, Circle, Text, Paint) was last set to in this
+// What each Draw tool (Tools panel: Area, Text, Paint) was last set to in this
 // browser, so going back to a tool starts from it rather than from the defaults. Its options
 // panel saves a change here as it applies it; the Tools panel builds the tool from it.
 // Kept in localStorage (frozen older builds share it: only add keys, never reshape one).
@@ -12,6 +12,10 @@ const FIELDS = {
   strokeWidth: "number",
   color: "string",
   width: "number",
+  // Area
+  opacity: "number",
+  style: "string",
+  shape: "string",
 };
 
 const readAll = () => {

@@ -1,6 +1,6 @@
 import { fabric } from "fabric";
 import ClientMediator from "../../../../ClientMediator";
-import UtilityHelper from "../../../../helpers/UtilityHelper";
+import { loadMapUnits } from "../../Helpers/mapUnits";
 import { glowTokensIn } from "../../Helpers/areaGlow";
 import { areaColors } from "../../Helpers/areaColors";
 import { endMeasure } from "../../Behaviors/Client/Measure/endMeasure";
@@ -80,39 +80,7 @@ export const measureMode = {
 
         canvas.measure.additionalObject = additionalObject ?? undefined;
 
-        // Fetch map and gameId in parallel — they don't depend on each other
-        const [map, gameId] = await Promise.all([
-          ClientMediator.sendCommandAsync("BattleMap", "GetSelectedMap", { contextId: this.contextId }),
-          ClientMediator.sendCommandAsync("Game", "GetGameId", {}),
-        ]);
-
-        // Fetch both settings collections in parallel too
-        const [measureSettings, gameMeasureSettings] = await Promise.all([
-          ClientMediator.sendCommandAsync("Properties", "GetByNames", {
-            parentId: map.id ?? map.Id,
-            names: ["baseDistanceUnit", "useSquaredSystem", "baseDistancePerSquare"],
-          }),
-          ClientMediator.sendCommandAsync("Properties", "GetByNames", {
-            parentId: gameId,
-            names: ["baseDistanceUnit", "useSquaredSystem", "baseDistancePerSquare"],
-          }),
-        ]);
-
-        // Single-pass: build a lookup map instead of 6 separate .find() calls
-        const toMap = (arr) => Object.fromEntries((arr ?? []).map((s) => [s.name, s.value]));
-        const ms = toMap(measureSettings);
-        const gms = toMap(gameMeasureSettings);
-
-        canvas.measure = {
-          ...canvas.measure,
-          units: ms.baseDistanceUnit ?? gms.baseDistanceUnit ?? "ft",
-          realisticMeasure: UtilityHelper.ParseBool(ms.useSquaredSystem) ?? UtilityHelper.ParseBool(gms.useSquaredSystem) ?? false,
-          distancePerSquare: ms.baseDistancePerSquare
-            ? parseInt(ms.baseDistancePerSquare)
-            : gms.baseDistancePerSquare
-              ? parseInt(gms.baseDistancePerSquare)
-              : 5,
-        };
+        canvas.measure = { ...canvas.measure, ...(await loadMapUnits(this.contextId)) };
 
         this._addPopupAndOverlay(overlayContent, popupContent);
 

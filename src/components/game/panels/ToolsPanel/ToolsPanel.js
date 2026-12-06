@@ -19,14 +19,14 @@ import { FaPlay } from "@react-icons/all-files/fa/FaPlay";
 import { FaMagic } from "@react-icons/all-files/fa/FaMagic";
 import { FaPencilAlt } from "@react-icons/all-files/fa/FaPencilAlt";
 import { FaVectorSquare } from "@react-icons/all-files/fa/FaVectorSquare";
+import { FaDrawPolygon } from "@react-icons/all-files/fa/FaDrawPolygon";
 import ClientMediator from "../../../../ClientMediator";
 import UtilityHelper from "../../../../helpers/UtilityHelper";
 import DLabel from "../../../uiComponents/base/Text/DLabel";
 import { useDimensions } from "../../../uiComponents/hooks/useDimensions";
 import { fabric } from "fabric";
-import { AddShapeOptions } from "./AddShapeOptions";
 import { MdTextFields } from "@react-icons/all-files/md/MdTextFields";
-import { AddCircleOptions } from "./AddCircleOptions";
+import { startAreaTool } from "./AreaOptions";
 import { AddTextOptions } from "./AddTextOptions";
 import { DrawOptions } from "./DrawOptions";
 import { MeasureOptions } from "./MeasureOptions";
@@ -101,17 +101,10 @@ export const ToolsPanel = ({ battleMapId }) => {
       { type: "label", name: "Draw" },
       {
         type: "option",
-        icon: <FaSquare />,
-        name: "Rectangle",
-        onClick: () => handleRect(),
-        selected: mode === "SimpleCreate_Rectangle",
-      },
-      {
-        type: "option",
-        icon: <FaCircle />,
-        name: "Circle",
-        onClick: () => handleCircle(),
-        selected: mode === "SimpleCreate_Circle",
+        icon: <FaDrawPolygon />,
+        name: "Area",
+        onClick: () => handleArea(),
+        selected: mode === "SimpleCreate_Area",
       },
       {
         type: "option",
@@ -252,45 +245,14 @@ export const ToolsPanel = ({ battleMapId }) => {
     }
   };
 
-  const handleRect = () => {
-    if (mode === "SimpleCreate_Rectangle") {
+  // Area (rectangle, circle or polygon): AreaOptions starts it, from its remembered settings.
+  const handleArea = () => {
+    if (mode === "SimpleCreate_Area") {
       clearMode();
       return;
     }
-
     clearMode();
-    // Starts from what it was last set to in this browser (drawToolSettings).
-    const obj = new fabric.Rect({
-      fill: playerColor,
-      stroke: "rgba(0,0,0,1)",
-      ...getDrawToolSettings("Rectangle"),
-      width: 21,
-      height: 21,
-    });
-
-    sendCreateMode(obj, "box", "Rectangle",
-      <AddShapeOptions key={_battleMapId + "_Rectangle"} battleMapId={_battleMapId} />
-    );
-  };
-
-  const handleCircle = () => {
-    if (mode === "SimpleCreate_Circle") {
-      clearMode();
-      return;
-    }
-
-    clearMode();
-    const obj = new fabric.Circle({
-      fill: playerColor,
-      stroke: "rgba(0,0,0,1)",
-      ...getDrawToolSettings("Circle"),
-      width: 100,
-      height: 100,
-      radius: 100,
-    });
-    sendCreateMode(obj, "radius", "Circle",
-      <AddCircleOptions key={_battleMapId + "_Circle"} battleMapId={_battleMapId} />
-    );
+    startAreaTool(_battleMapId, playerColor);
   };
 
   const handleText = () => {
