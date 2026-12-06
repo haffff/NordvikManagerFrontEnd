@@ -4,6 +4,7 @@ import DListItemButton from "../../../uiComponents/base/List/ListItemDetails/DLi
 import { IoMdClose } from "@react-icons/all-files/io/IoMdClose";
 import { IoMdExit } from "@react-icons/all-files/io/IoMdExit";
 import ClientMediator from "../../../../ClientMediator";
+import { rememberDrawToolSetting } from "../../../BattleMap/drawToolSettings";
 import { MdLineWeight } from "@react-icons/all-files/md/MdLineWeight";
 import { MdCircle } from "../../../uiComponents/icons/extraIcons";
 import { MdOutlineFormatColorFill } from "../../../uiComponents/icons/extraIcons";
@@ -32,6 +33,7 @@ export const AddCircleOptions = ({ battleMapId }) => {
       contextId: battleMapId,
     });
     element[name] = value;
+    rememberDrawToolSetting("Circle", name, value);
   };
 
   return (

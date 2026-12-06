@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import DListItemButton from "../../../uiComponents/base/List/ListItemDetails/DListItemButton";
 import { IoMdClose } from "@react-icons/all-files/io/IoMdClose";
 import ClientMediator from "../../../../ClientMediator";
+import { rememberDrawToolSetting } from "../../../BattleMap/drawToolSettings";
 import { MdBrush } from "@react-icons/all-files/md/MdBrush";
 import { MdLineWeight } from "@react-icons/all-files/md/MdLineWeight";
 import { DColorPicker } from "../../../uiComponents/settingsComponents/ColorPicker";
@@ -27,6 +28,7 @@ export const DrawOptions = ({ battleMapId }) => {
       contextId: battleMapId,
     });
     element[name] = value;
+    rememberDrawToolSetting("Paint", name, value);
   };
 
   return (

@@ -1,6 +1,11 @@
 import { fabric } from "fabric";
 import ClientMediator from "../../../../ClientMediator";
 import { cleanSketches, undoSketch } from "../../Behaviors/Client/Draw/sketches";
+import { isGrabbableDrawing } from "../../Behaviors/Client/SimpleCreate/grabbable";
+
+// Esc leaves a Draw tool, unless you're typing somewhere.
+const isTyping = (target) =>
+  target instanceof Element && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
 // Modes that add to the map: free drawing, sketches, and drag-to-create.
 export const drawingModes = {
@@ -154,8 +159,20 @@ export const drawingModes = {
         canvas.getObjects().forEach((object) => {
           //save selectable state in other prop
           object.set("beforeSimpleCreateSelectable", object.selectable);
-          object.set("selectable", false);
+          // Your drawings on this layer stay grabbable: pressing one moves it (OnMouseDownSimpleCreate).
+          if (isGrabbableDrawing(object, canvas)) {
+            object.set("simpleCreateGrabbable", true);
+            object.set("beforeSimpleCreateHoverCursor", object.hoverCursor);
+            object.set("hoverCursor", "move");
+          } else {
+            object.set("selectable", false);
+          }
         });
+
+        canvas.simpleCreateEscape = (e) => {
+          if (e.key === "Escape" && !isTyping(e.target)) this.SetSimpleCreateMode({ enabled: false });
+        };
+        window.addEventListener("keydown", canvas.simpleCreateEscape);
 
         ClientMediator.fireEvent("BattleMap_ModeChanged", {
           battleMapId: this.contextId,
@@ -176,10 +193,20 @@ export const drawingModes = {
 
           this._removePopupAndOverlay();
 
+          if (canvas.simpleCreateEscape) {
+            window.removeEventListener("keydown", canvas.simpleCreateEscape);
+            canvas.simpleCreateEscape = undefined;
+          }
+
           canvas.getObjects().forEach((object) => {
             if (object.beforeSimpleCreateSelectable !== undefined) {
               object.set("selectable", object.beforeSimpleCreateSelectable);
               object.set("beforeSimpleCreateSelectable", undefined);
+            }
+            if (object.simpleCreateGrabbable) {
+              object.set("hoverCursor", object.beforeSimpleCreateHoverCursor ?? null);
+              object.set("beforeSimpleCreateHoverCursor", undefined);
+              object.set("simpleCreateGrabbable", undefined);
             }
           });
 

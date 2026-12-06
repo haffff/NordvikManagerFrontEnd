@@ -4,6 +4,11 @@ import { MIN_BOX, MIN_RADIUS, sizingKind } from "./sizing";
 
 export class OnMouseUpSimpleCreateClientBehavior {
   Handle(opt, canvas, map, battleMapId) {
+    // A drawing Alt drew over (OnMouseDownBeforeSimpleCreate) is grabbable again.
+    if (canvas.simpleCreateAltTarget) {
+      canvas.simpleCreateAltTarget.selectable = true;
+      canvas.simpleCreateAltTarget = null;
+    }
     if (
       canvas.simpleCreateMode &&
       canvas.simpleCreateElement &&

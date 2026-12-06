@@ -4,6 +4,7 @@ import DListItemButton from "../../../uiComponents/base/List/ListItemDetails/DLi
 import { IoMdClose } from "@react-icons/all-files/io/IoMdClose";
 import { IoMdExit } from "@react-icons/all-files/io/IoMdExit";
 import ClientMediator from "../../../../ClientMediator";
+import { rememberDrawToolSetting } from "../../../BattleMap/drawToolSettings";
 import { MdLineWeight } from "@react-icons/all-files/md/MdLineWeight";
 import { MdOutlineFormatColorFill } from "../../../uiComponents/icons/extraIcons";
 import { MdBorderColor } from "@react-icons/all-files/md/MdBorderColor";
@@ -30,6 +31,7 @@ export const AddShapeOptions = ({ battleMapId }) => {
       contextId: battleMapId,
     });
     element[name] = value;
+    rememberDrawToolSetting("Rectangle", name, value);
   };
 
   return (
