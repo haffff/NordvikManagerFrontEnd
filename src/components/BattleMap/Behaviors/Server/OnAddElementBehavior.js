@@ -4,9 +4,12 @@ import ClientMediator from "../../../../ClientMediator";
 import { ActiveWebHelper as WebHelper } from "../../../../helpers/transport";
 import UtilityHelper from "../../../../helpers/UtilityHelper";
 import { canControl } from "../../Helpers/permissionBits";
+import { elementAdded } from "../../Helpers/mapUndo";
 
 export class OnAddElementBehavior {
   Handle(response, canvas, battleMapId) {
+    // One of yours: undo learns the id the server gave it.
+    elementAdded(response.data);
     let mapId = ClientMediator.sendCommand("BattleMap", "GetSelectedMapID", {
       contextId: battleMapId,
     });

@@ -1,4 +1,4 @@
-import { ActiveTransportManager as WebSocketManagerInstance } from "../../../../../helpers/transport";
+import { sendAdd } from "../../../Helpers/mapUndo";
 import DTOConverter from "../../../DTOConverter";
 
 // The Text tool's typing (withSizing "fontSize"): a click, or a drag that sizes the letters,
@@ -21,7 +21,7 @@ export function startTextEditing(canvas, text) {
     const typed = typeof text.text === "string" && text.text.trim() !== "";
     canvas.remove(text);
     if (typed) {
-      WebSocketManagerInstance.Send({ command: "element_add", data: DTOConverter.ConvertToDTO(text) });
+      sendAdd(DTOConverter.ConvertToDTO(text));
     }
     canvas.requestRenderAll?.();
   });

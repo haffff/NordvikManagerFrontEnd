@@ -5,6 +5,7 @@ import CommandFactory from "../../Factories/CommandFactory";
 import { fabric } from "fabric";
 import { getSnapSettings, shouldSnapNow } from "../../../../helpers/mapSnapSettings";
 import { snapScaledBox } from "../../Helpers/gridSnap";
+import { asOneStep, recordUpdate, transformStartStates, transformState } from "../../Helpers/mapUndo";
 
 const SCALE_ACTIONS = ["scale", "scaleX", "scaleY"];
 
@@ -53,6 +54,8 @@ export class OnNativeObjectModifiedClientBehavior {
     const snapSettings = getSnapSettings();
     const keys = heldKeys(event);
     const isScale = SCALE_ACTIONS.includes(action);
+    // Where it all was when the move started, for undo (before snapping moves it again).
+    const startStates = transformStartStates(event.target, event.transform?.original);
 
     if (gridOn && isScale && shouldSnapNow(snapSettings.scale, keys)) {
       snapScale(event.target, event.transform, map, canvas.alignMode);
@@ -128,9 +131,10 @@ export class OnNativeObjectModifiedClientBehavior {
       let action = event.transform?.action;
       canvas.discardActiveObject();
 
-      objects.forEach((element) => {
+      // Everything moved at once is undone at once.
+      asOneStep(() => objects.forEach((element) => {
         SendObject(element, action);
-      });
+      }));
       var sel = new fabric.ActiveSelection(objects, {
         canvas: canvas,
       });
@@ -174,8 +178,8 @@ export class OnNativeObjectModifiedClientBehavior {
         battleMapId,
         action
       );
-      console.log(cmd);
       WebSocketManagerInstance.Send(cmd);
+      recordUpdate(map?.id, target, startStates.get(target), transformState(target));
     }
   }
 }

@@ -261,14 +261,17 @@ export const drawingModes = {
         canvas.defaultCursor = "cell";
         canvas.hoverCursor = "cell";
         let pressed = false;
+        let group = null; // one press, one undo
         const at = (opt) => canvas.getPointer(opt.e);
+        const erase = (opt) => eraseAt(canvas, at(opt), { mapId: this._BMQueryService.GetSelectedMapID(), group });
         canvas.paintEraser = {
           down: (opt) => {
             if (opt?.e?.button === 2) return;
             pressed = true;
-            eraseAt(canvas, at(opt));
+            group = {};
+            erase(opt);
           },
-          move: (opt) => { if (pressed) eraseAt(canvas, at(opt)); },
+          move: (opt) => { if (pressed) erase(opt); },
           up: () => { pressed = false; },
         };
         canvas.on("mouse:down", canvas.paintEraser.down);

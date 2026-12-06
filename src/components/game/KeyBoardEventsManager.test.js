@@ -84,6 +84,45 @@ describe("Ctrl+A", () => {
   });
 });
 
+describe("Ctrl+Z / Ctrl+Y", () => {
+  const key = (k, target, extra = {}) => ({
+    key: k, ctrlKey: true, shiftKey: false, altKey: false, target, preventDefault: vi.fn(), ...extra,
+  });
+  const inside = (className) => {
+    const parent = document.createElement("div");
+    parent.className = className;
+    const child = document.createElement("div");
+    parent.appendChild(child);
+    return child;
+  };
+  const commands = () => ClientMediator.sendCommandAsync.mock.calls.map(([, command]) => command);
+  const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+  beforeEach(() => ClientMediator.sendCommandWaitForRegisterAsync.mockResolvedValue("map-1"));
+
+  it("undo and redo the map's changes while the keyboard is on the map", async () => {
+    const mgr = new KeyboardEventsManager();
+
+    mgr.HandleKeyboardEventUp(key("z", inside("nm_battleMap")));
+    mgr.HandleKeyboardEventUp(key("y", inside("nm_battleMap")));
+    mgr.HandleKeyboardEventUp(key("Z", inside("nm_battleMap"), { shiftKey: true }));
+    await settle();
+
+    expect(commands()).toEqual(["Undo", "Redo", "Redo"]);
+  });
+
+  it("are left to other panels (the action editor's own undo)", async () => {
+    const mgr = new KeyboardEventsManager();
+    const up = key("z", inside("nm_actionEditor"));
+
+    mgr.HandleKeyboardEventUp(up);
+    await settle();
+
+    expect(up.preventDefault).not.toHaveBeenCalled();
+    expect(commands()).toEqual([]);
+  });
+});
+
 describe("isValidBindingValue", () => {
   // A panel.command, optionally with a --flag=value tail; "" is the tombstone for a removed default.
   it.each([

@@ -1,5 +1,5 @@
 import { fabric } from "fabric";
-import { ActiveTransportManager as WebSocketManagerInstance } from "../../../../../helpers/transport";
+import { inGroup, sendRemove } from "../../../Helpers/mapUndo";
 import { PERM } from "../../../Helpers/permissionBits";
 import { isLayerHidden } from "../../../Helpers/LayerTargeting";
 
@@ -60,8 +60,11 @@ export const isErasable = (object, canvas) =>
   && ((object.permission ?? 0) & PERM.REMOVE) === PERM.REMOVE
   && !isLayerHidden(canvas, object);
 
-/** Removes every stroke under the pointer (map coordinates); each is asked for once. */
-export function eraseAt(canvas, point) {
+/**
+ * Removes every stroke under the pointer (map coordinates); each is asked for once. What one
+ * press erases (group: its key) is undone at once.
+ */
+export function eraseAt(canvas, point, { mapId, group } = {}) {
   const reach = ERASER_REACH / (canvas.getZoom?.() || 1);
   canvas.erasedIds = canvas.erasedIds ?? new Set();
   let erased = 0;
@@ -69,7 +72,7 @@ export function eraseAt(canvas, point) {
     if (canvas.erasedIds.has(object.id) || !isErasable(object, canvas)) continue;
     if (!strokeHit(object, point, reach)) continue;
     canvas.erasedIds.add(object.id);
-    WebSocketManagerInstance.Send({ command: "element_remove", data: { id: object.id } });
+    inGroup(group, () => sendRemove(object, mapId));
     erased++;
   }
   return erased;

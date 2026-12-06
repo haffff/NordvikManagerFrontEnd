@@ -1,4 +1,4 @@
-import { ActiveTransportManager as WebSocketManagerInstance } from "../../../../../helpers/transport";
+import { sendAdd } from "../../../Helpers/mapUndo";
 import DTOConverter from "../../../DTOConverter";
 import { MIN_BOX, MIN_RADIUS, sizingKind } from "./sizing";
 import { clearSizeReadout } from "./sizeReadout";
@@ -48,10 +48,7 @@ export class OnMouseUpSimpleCreateClientBehavior {
 
       if (keep) {
         let dto = DTOConverter.ConvertToDTO(element);
-        WebSocketManagerInstance.Send({
-          command: "element_add",
-          data: dto,
-        });
+        sendAdd(dto, { mapId: dto.mapId ?? map?.id });
       } else {
         console.debug('[SimpleCreate] shape too small, discarded');
       }
