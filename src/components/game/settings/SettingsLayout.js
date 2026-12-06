@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Alert, Card, Field, FieldErrorText, Flex, HStack, Heading, Separator, Stack } from "@chakra-ui/react";
+import { Alert, Card, Field, FieldErrorText, Flex, HStack, Heading, Separator, Stack, Tabs } from "@chakra-ui/react";
 import { HelpIcon } from "../../uiComponents/base/HelpIcon";
 
 // The look of every settings tab: titled groups (SettingsGroup) of cards, one setting each
@@ -91,4 +91,24 @@ export const SettingsNotice = ({ title, children, status = "info" }) => (
       <Alert.Description fontSize="xs">{children}</Alert.Description>
     </Alert.Content>
   </Alert.Root>
+);
+
+// ─── Tabs ──────────────────────────────────────────────────────────────────────
+
+// The tab row of a settings window (game, map, element, card): one line of short labels that
+// scrolls sideways when the window is narrow, instead of wrapping or running past its edge.
+export const SettingsTabsList = ({ children, ...props }) => (
+  <Tabs.List
+    className="nm_settingsTabs"
+    flexWrap="nowrap"
+    overflowX="auto"
+    overflowY="hidden"
+    css={{
+      scrollbarWidth: "thin",
+      "& [role=tab]": { flexShrink: 0, whiteSpace: "nowrap" },
+    }}
+    {...props}
+  >
+    {children}
+  </Tabs.List>
 );

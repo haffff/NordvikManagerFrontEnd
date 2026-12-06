@@ -1,6 +1,7 @@
 import * as React from "react";
 import { pickableTemplates } from "../../../helpers/pickableTemplates";
 import { Tabs } from "@chakra-ui/react";
+import { SettingsTabsList } from "./SettingsLayout";
 import * as Dockable from "@hlorenzi/react-dockable";
 import { ActiveTransportManager as WebSocketManagerInstance } from "../../../helpers/transport";
 import CommandFactory from "../../BattleMap/Factories/CommandFactory";
@@ -228,19 +229,19 @@ export const GameSettingsPanel = () => {
         <Tabs.Root
           defaultValue={"settings"}
           lazyMount
-          size="md"
+          size="sm"
           variant="enclosed"
         >
-          <Tabs.List>
-            <Tabs.Trigger value="general">General Settings</Tabs.Trigger>
-            <Tabs.Trigger value="grid">Grid Settings</Tabs.Trigger>
-            <Tabs.Trigger value="character">Character Sheets</Tabs.Trigger>
+          <SettingsTabsList>
+            <Tabs.Trigger value="general">General</Tabs.Trigger>
+            <Tabs.Trigger value="grid">Grid</Tabs.Trigger>
+            <Tabs.Trigger value="character">Sheets</Tabs.Trigger>
             {isOwner && <Tabs.Trigger value="permissions">Permissions</Tabs.Trigger>}
             <Tabs.Trigger value="props">Properties</Tabs.Trigger>
             <Tabs.Trigger value="appearance">Appearance</Tabs.Trigger>
             <Tabs.Trigger value="ai">AI</Tabs.Trigger>
             <Tabs.Trigger value="adv">Advanced</Tabs.Trigger>
-          </Tabs.List>
+          </SettingsTabsList>
           <Tabs.Content value="general">
             <SettingsPanelWithPropertySettings
               dto={dto}
