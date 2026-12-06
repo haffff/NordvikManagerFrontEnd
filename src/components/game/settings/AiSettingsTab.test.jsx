@@ -78,6 +78,8 @@ describe('AiSettingsTab', () => {
     gameProperties = [];
     renderWithProviders(<AiSettingsTab forGm />);
     const llms = await screen.findByLabelText('Enable LLMs');
+    // Off until the game's properties are in: a click before that does nothing.
+    await waitFor(() => expect(llms.disabled).toBe(false));
     expect(screen.getByLabelText('Enable AI players').disabled).toBe(true);
 
     fireEvent.click(llms);
