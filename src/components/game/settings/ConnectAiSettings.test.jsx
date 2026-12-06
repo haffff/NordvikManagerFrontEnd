@@ -116,6 +116,10 @@ describe('ConnectAiSettings', () => {
     renderWithProviders(<ConnectAiSettings />);
 
     expect(screen.getByText(/needs a GM server/)).toBeInTheDocument();
+    // the form stays in view, greyed out
+    expect(screen.getByLabelText('Act as')).toBeDisabled();
+    expect(screen.getByLabelText('Connection name')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Make connection' })).toBeDisabled();
     expect(ActiveWebHelper.getAsync).not.toHaveBeenCalled();
   });
 });

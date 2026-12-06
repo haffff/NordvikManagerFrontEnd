@@ -76,6 +76,11 @@ describe('AiAssistantSettings', () => {
     renderWithProviders(<AiAssistantSettings />);
 
     expect(await screen.findByText(/needs a GM server/)).toBeTruthy();
+    // the settings stay in view, greyed out
+    expect(screen.getByLabelText('Answer /ai in this game')).toBeDisabled();
+    expect(screen.getByLabelText('Who may ask')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(ActiveWebHelper.getAsync).not.toHaveBeenCalled();
   });
 
   it('says when the server has no AI provider', async () => {
@@ -83,7 +88,10 @@ describe('AiAssistantSettings', () => {
     renderWithProviders(<AiAssistantSettings />);
 
     expect(await screen.findByText(/has no AI provider/)).toBeTruthy();
-    expect(screen.getByText('Off')).toBeTruthy();
+    expect(screen.getByLabelText('Answer /ai in this game')).toBeDisabled();
+    expect(screen.getByLabelText('Speaks as')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.queryByText(/Answers with/)).toBeNull();
   });
 
   it('shows the server\'s reason when saving is refused', async () => {
