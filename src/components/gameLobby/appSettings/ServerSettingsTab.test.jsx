@@ -37,6 +37,28 @@ describe('ServerSettingsTab', () => {
     WebHelper.getAsync.mockResolvedValue(settings());
   });
 
+  it('shows the sections of one tab: AI has the assistant and MCP, nothing else', async () => {
+    WebHelper.getAsync.mockResolvedValue(settings({
+      assistant: { baseUrl: null, model: null, hasApiKey: false, maxToolRounds: 10, timeoutSeconds: 60 },
+      mcp: { enabled: true, gmOnly: false },
+    }));
+    renderWithProviders(<ServerSettingsTab section="ai" />);
+
+    expect(await screen.findByRole('region', { name: 'AI assistant' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Connect your own AI app' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Local network access' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Upload limits' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Addon registry' })).toBeNull();
+  });
+
+  it('the Security tab has the local network and the card sandbox', async () => {
+    renderWithProviders(<ServerSettingsTab section="security" />);
+
+    expect(await screen.findByRole('region', { name: 'Local network access' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Card sandbox' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Addon registry' })).toBeNull();
+  });
+
   it('shows the appsettings entries as locked and the saved ones as removable', async () => {
     renderWithProviders(<ServerSettingsTab />);
 
