@@ -9,6 +9,7 @@ import { syncControlsVisibility } from "../Helpers/TokenControlsHelper";
 import { fabric } from "fabric";
 import { RESERVED_LAYERS, compareLayers } from "../Constants/layers";
 import { installLayerTargeting } from "../Helpers/LayerTargeting";
+import { installMapObjectFields } from "../Helpers/mapObjectFields";
 import "../Helpers/CanvasWindow";
 import { installMapSelection } from "../Helpers/MapSelection";
 
@@ -88,38 +89,8 @@ export default function createLoadCanvas(deps) {
     // After LoadBMSubscriptions: its canvas.off(key) clears every listener for those events.
     BattleMapServices.BMQueryService.Load();
 
-    // extend toObject for serialization
-    fabric.Object.prototype.toObject = (function (toObject) {
-      return function () {
-        return fabric.util.object.extend(toObject.call(this), {
-          id: this.id,
-          name: this.name === undefined ? this.type : this.name,
-          text: this.text,
-          radius: this.radius,
-          tokenUiElements: this.tokenUiElements,
-          tokenData: this.tokenData,
-          isTokenUI: this.isTokenUI,
-          // Not in fabric's own default whitelist — without these, isToken/cardId
-          // survive only in-memory for the client that created the token. After a
-          // send-to-server round trip or a page reload, the reconstructed object
-          // loses them, so anything checking the live object (rather than going
-          // through the separate Properties system, e.g. TokenManager.IsToken)
-          // silently stops recognising it as a token.
-          isToken: this.isToken,
-          cardId: this.cardId,
-          parentId: this.parentId,
-          originalLeft: this.originalLeft,
-          originalTop: this.originalTop,
-          fontSize: this.fontSize,
-          previewId: this.previewId,
-          playerId: this.playerId,
-          resourceId: this.resourceId,
-          resourceKey: this.resourceKey,
-          // Drawn for the GMs only (the server gives players no Read on it); faded on their map.
-          gmOnly: this.gmOnly,
-        });
-      };
-    })(fabric.Object.prototype.toObject);
+    // The map's own fields in every element's saved copy (Helpers/mapObjectFields.js).
+    installMapObjectFields(fabric);
 
     // sort layers helper
     editor.canvas.sortLayers = function () {
