@@ -4,6 +4,7 @@ import { loadMapUnits } from "../../Helpers/mapUnits";
 import { glowTokensIn } from "../../Helpers/areaGlow";
 import { areaColors } from "../../Helpers/areaColors";
 import { endMeasure } from "../../Behaviors/Client/Measure/endMeasure";
+import { sizeLabelTemplate } from "../../Helpers/sizeLabel";
 
 const isTyping = (target) =>
   target instanceof Element && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
@@ -73,12 +74,7 @@ export const measureMode = {
         }
 
         // The size label: one line, styled when placed (Helpers/sizeLabel.js, as Area's).
-        canvas.measure.measureObject = measureObject ?? new fabric.Text("0", {
-          left: 0,
-          top: 0,
-          selectable: false,
-          evented: false,
-        });
+        canvas.measure.measureObject = measureObject ?? sizeLabelTemplate();
 
         canvas.measure.additionalObject = additionalObject ?? undefined;
 

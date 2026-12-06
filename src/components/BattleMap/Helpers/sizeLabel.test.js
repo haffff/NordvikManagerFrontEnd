@@ -17,3 +17,25 @@ describe("size label (Measure and Area alike)", () => {
     expect(sizeLabelAt({ x: 100, y: 200 }, 50)).toEqual({ left: 110, top: 210 });
   });
 });
+
+describe("measure label template", () => {
+  // A stand-in 2D context: jsdom has none, and fabric measures text with it.
+  const ctx = new Proxy({ measureText: (t) => ({ width: String(t).length * 10 }) }, { get: (o, k) => (k in o ? o[k] : () => {}), set: () => true });
+
+  it("is copied into a working label for each measurement (a fabric.Text template broke measuring)", async () => {
+    const { fabric } = await import("fabric");
+    const { sizeLabelTemplate } = await import("./sizeLabel");
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = () => ctx;
+    try {
+      const label = await new Promise((done, fail) => {
+        try { fabric.util.enlivenObjects([sizeLabelTemplate()], ([made]) => done(made)); } catch (e) { fail(e); }
+      });
+      label.set({ ...sizeLabelStyle(50), text: "35 × 20 ft" });
+      expect(label.type).toBe("text");
+      expect(JSON.parse(JSON.stringify(label))).toMatchObject({ type: "text", text: "35 × 20 ft", fill: "white" });
+    } finally {
+      HTMLCanvasElement.prototype.getContext = getContext;
+    }
+  });
+});

@@ -21,6 +21,14 @@ export const sizeLabelStyle = (gridSize) => {
   };
 };
 
+/**
+ * Measure's label as a template to copy for each measurement (fabric.util.enlivenObjects).
+ * Plain data, not a fabric.Text: fabric copies a Text instance with everything it inherits,
+ * its controls too, and the copy breaks ("control.positionHandler is not a function").
+ */
+// styles: a list (each copy gets its own); without them the copy can't be saved or sent.
+export const sizeLabelTemplate = () => ({ type: "text", text: "0", styles: [], left: 0, top: 0, selectable: false, evented: false });
+
 /** Where the label goes: just below and right of the pointer. */
 export const sizeLabelAt = (point, gridSize) => {
   const gap = sizeLabelFontSize(gridSize) / 2;
