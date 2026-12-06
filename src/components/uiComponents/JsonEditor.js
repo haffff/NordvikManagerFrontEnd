@@ -9,7 +9,7 @@ const JsonEditorLib = React.lazy(() => import("jsoneditor-react").then((m) => ({
 /**
  * Thin shared wrapper around jsoneditor-react's <Editor>, used in place of the
  * old bare react-json-tree viewer (LookupPanel) and the old plain Textarea +
- * manual JSON.stringify/parse (ElementSettingsPanel's Direct Edit tab).
+ * manual JSON.stringify/parse (ElementSettingsPanel's Direct edit tab).
  *
  * jsoneditor-react bundles jsoneditor's "minimalist" build (no Ace editor —
  * confirmed via its own source, `import JSONEditor from 'jsoneditor/dist/jsoneditor-minimalist'`),

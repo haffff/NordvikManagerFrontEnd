@@ -1,6 +1,7 @@
 import * as React from "react";
 import * as Dockable from "@hlorenzi/react-dockable";
 import { Tabs, Text } from "@chakra-ui/react";
+import { SettingsTabsList } from "./SettingsLayout";
 import CommandFactory from "../../BattleMap/Factories/CommandFactory";
 import { ActiveTransportManager as WebSocketManagerInstance } from "../../../helpers/transport";
 import Subscribable from "../../uiComponents/base/Subscribable";
@@ -187,13 +188,13 @@ export const MapSettingsPanel = ({ map }) => {
   return (
     <Subscribable commandPrefix={"settings_map"} onMessage={updateSettings}>
       <BasePanel>
-        <Tabs.Root defaultValue={"settings"} size="md" variant="enclosed">
-          <Tabs.List>
+        <Tabs.Root defaultValue={"settings"} size="sm" variant="enclosed">
+          <SettingsTabsList>
             <Tabs.Trigger value="settings">Settings</Tabs.Trigger>
-            <Tabs.Trigger value="tokenElements">Token Elements</Tabs.Trigger>
+            <Tabs.Trigger value="tokenElements">Tokens</Tabs.Trigger>
             <Tabs.Trigger value="permissions">Permissions</Tabs.Trigger>
             <Tabs.Trigger value="props">Properties</Tabs.Trigger>
-          </Tabs.List>
+          </SettingsTabsList>
           <Tabs.Content value="settings">
             <SettingsPanelWithPropertySettings
               entityName={"MapModel"}

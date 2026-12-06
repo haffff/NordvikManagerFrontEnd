@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Tabs, Box, Button, HStack, Icon, Text } from "@chakra-ui/react";
+import { SettingsTabsList } from "./SettingsLayout";
 import * as Dockable from "@hlorenzi/react-dockable";
 import { ActiveTransportManager as WebSocketManagerInstance } from "../../../helpers/transport";
 import Subscribable from "../../uiComponents/base/Subscribable";
@@ -183,13 +184,13 @@ export const CardSettingsPanel = ({ cardId }) => {
 
   return (
     <BasePanel>
-      <Tabs.Root defaultValue={"settings"} marginTop={3} size="md" variant="enclosed">
-        <Tabs.List>
+      <Tabs.Root defaultValue={"settings"} marginTop={3} size="sm" variant="enclosed">
+        <SettingsTabsList>
           <Tabs.Trigger value="settings">General</Tabs.Trigger>
-          <Tabs.Trigger value="token">Token Settings</Tabs.Trigger>
+          <Tabs.Trigger value="token">Token</Tabs.Trigger>
           <Tabs.Trigger value="perms">Permissions</Tabs.Trigger>
           <Tabs.Trigger value="props">Properties</Tabs.Trigger>
-        </Tabs.List>
+        </SettingsTabsList>
         <Tabs.Content value="settings">
           <SettingsPanelWithPropertySettings
             dto={dto}
