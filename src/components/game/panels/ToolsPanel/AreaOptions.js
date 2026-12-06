@@ -6,8 +6,8 @@ import { FaRegCircle } from "@react-icons/all-files/fa/FaRegCircle";
 import { FaDrawPolygon } from "@react-icons/all-files/fa/FaDrawPolygon";
 import { FaSquare } from "@react-icons/all-files/fa/FaSquare";
 import { MdBorderStyle } from "@react-icons/all-files/md/MdBorderStyle";
-import { FaUsers } from "@react-icons/all-files/fa/FaUsers";
-import { FaUserSecret } from "@react-icons/all-files/fa/FaUserSecret";
+import { FaEye } from "@react-icons/all-files/fa/FaEye";
+import { FaEyeSlash } from "@react-icons/all-files/fa/FaEyeSlash";
 import ClientMediator from "../../../../ClientMediator";
 import { DColorPicker } from "../../../uiComponents/settingsComponents/ColorPicker";
 import { Slider } from "../../../ui/slider";
@@ -29,8 +29,9 @@ const STYLES = [
   { value: "solid", label: "Solid", icon: <FaSquare /> },
 ];
 const VISIBILITY = [
-  { value: "all", label: "Everyone", icon: <FaUsers /> },
-  { value: "gm", label: "GM only: players never get it (Permissions → Everyone shows it later)", icon: <FaUserSecret /> },
+  // The eye pair the turn order and layers use for "hidden from players".
+  { value: "all", label: "Everyone", icon: <FaEye /> },
+  { value: "gm", label: "GM only: hidden from players (Permissions → Everyone shows it later)", icon: <FaEyeSlash /> },
 ];
 
 // GM only is for those who run the game (the server ignores it from anyone else).
