@@ -1,7 +1,7 @@
 import * as React from "react";
 import { pickableTemplates } from "../../../helpers/pickableTemplates";
 import { Tabs } from "@chakra-ui/react";
-import { SettingsTabsList } from "./SettingsLayout";
+import { SettingsTabContent, SettingsTabsList, SettingsTabsRoot } from "./SettingsLayout";
 import * as Dockable from "@hlorenzi/react-dockable";
 import { ActiveTransportManager as WebSocketManagerInstance } from "../../../helpers/transport";
 import CommandFactory from "../../BattleMap/Factories/CommandFactory";
@@ -226,8 +226,8 @@ export const GameSettingsPanel = () => {
   return (
     <Subscribable commandPrefix={"settings_game"} onMessage={updateSettings}>
       <BasePanel>
-        <Tabs.Root
-          defaultValue={"settings"}
+        <SettingsTabsRoot
+          defaultValue={"general"}
           lazyMount
           size="sm"
           variant="enclosed"
@@ -242,54 +242,54 @@ export const GameSettingsPanel = () => {
             <Tabs.Trigger value="ai">AI</Tabs.Trigger>
             <Tabs.Trigger value="adv">Advanced</Tabs.Trigger>
           </SettingsTabsList>
-          <Tabs.Content value="general">
+          <SettingsTabContent value="general">
             <SettingsPanelWithPropertySettings
               dto={dto}
               entityName={"GameModel"}
               editableKeyLabelDict={editables}
               onSave={sendSettingsUpdate}
             />
-          </Tabs.Content>
-          <Tabs.Content value="grid">
+          </SettingsTabContent>
+          <SettingsTabContent value="grid">
             <SettingsPanelWithPropertySettings
               dto={dto}
               entityName={"GameModel"}
               editableKeyLabelDict={battleMapEditables}
             />
-          </Tabs.Content>
-          <Tabs.Content value="character">
+          </SettingsTabContent>
+          <SettingsTabContent value="character">
             <SettingsPanelWithPropertySettings
               dto={dto}
               entityName={"GameModel"}
               editableKeyLabelDict={characterSheetEditables}
             />
-          </Tabs.Content>
+          </SettingsTabContent>
           {isOwner && (
-            <Tabs.Content value="permissions">
+            <SettingsTabContent value="permissions">
               <SecuritySettingsPanel dto={dto} type="GameModel" />
-            </Tabs.Content>
+            </SettingsTabContent>
           )}
-          <Tabs.Content value="props">
+          <SettingsTabContent value="props">
             <PropertiesSettingsPanel
               gameId={gameData.id}
               dto={dto}
               type="GameModel"
             />
-          </Tabs.Content>
-          <Tabs.Content value="appearance">
+          </SettingsTabContent>
+          <SettingsTabContent value="appearance">
             <AppearanceSettings gameId={gameData.id} />
-          </Tabs.Content>
-          <Tabs.Content value="ai">
+          </SettingsTabContent>
+          <SettingsTabContent value="ai">
             <AiSettingsTab forGm />
-          </Tabs.Content>
-          <Tabs.Content value="adv">
+          </SettingsTabContent>
+          <SettingsTabContent value="adv">
             <SettingsPanelWithPropertySettings
               dto={dto}
               entityName={"GameModel"}
               editableKeyLabelDict={advancedEditables}
             />
-          </Tabs.Content>
-        </Tabs.Root>
+          </SettingsTabContent>
+        </SettingsTabsRoot>
       </BasePanel>
     </Subscribable>
   );
