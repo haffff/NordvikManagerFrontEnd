@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Tabs, Box, Button, HStack, Icon, Text } from "@chakra-ui/react";
-import { SettingsTabsList } from "./SettingsLayout";
+import { SettingsTabContent, SettingsTabsList, SettingsTabsRoot } from "./SettingsLayout";
 import * as Dockable from "@hlorenzi/react-dockable";
 import { ActiveTransportManager as WebSocketManagerInstance } from "../../../helpers/transport";
 import Subscribable from "../../uiComponents/base/Subscribable";
@@ -184,22 +184,22 @@ export const CardSettingsPanel = ({ cardId }) => {
 
   return (
     <BasePanel>
-      <Tabs.Root defaultValue={"settings"} marginTop={3} size="sm" variant="enclosed">
+      <SettingsTabsRoot defaultValue={"settings"} marginTop={3} size="sm" variant="enclosed">
         <SettingsTabsList>
           <Tabs.Trigger value="settings">General</Tabs.Trigger>
           <Tabs.Trigger value="token">Token</Tabs.Trigger>
           <Tabs.Trigger value="perms">Permissions</Tabs.Trigger>
           <Tabs.Trigger value="props">Properties</Tabs.Trigger>
         </SettingsTabsList>
-        <Tabs.Content value="settings">
+        <SettingsTabContent value="settings">
           <SettingsPanelWithPropertySettings
             dto={dto}
             entityName={"CardModel"}
             editableKeyLabelDict={generalSettings}
             onSave={sendSettingsUpdate}
           />
-        </Tabs.Content>
-        <Tabs.Content value="token">
+        </SettingsTabContent>
+        <SettingsTabContent value="token">
           <SettingsPanelWithPropertySettings
             key={dto.id}
             dto={dto}
@@ -218,14 +218,14 @@ export const CardSettingsPanel = ({ cardId }) => {
               </HStack>
             </Button>
           </Box>
-        </Tabs.Content>
-        <Tabs.Content value="perms">
+        </SettingsTabContent>
+        <SettingsTabContent value="perms">
           <SecuritySettingsPanel dto={dto} type="CardModel" />
-        </Tabs.Content>
-        <Tabs.Content value="props">
+        </SettingsTabContent>
+        <SettingsTabContent value="props">
           <PropertiesSettingsPanel dto={dto} type="CardModel" />
-        </Tabs.Content>
-      </Tabs.Root>
+        </SettingsTabContent>
+      </SettingsTabsRoot>
 
       <Subscribable
         commandPrefix={"card_update"}

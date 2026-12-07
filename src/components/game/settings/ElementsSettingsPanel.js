@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Tabs } from "@chakra-ui/react";
-import { SettingsTabsList } from "./SettingsLayout";
+import { SettingsTabContent, SettingsTabsList, SettingsTabsRoot } from "./SettingsLayout";
 import { ActiveTransportManager as WebSocketManagerInstance, ActiveWebHelper as WebHelper } from "../../../helpers/transport";
 import SettingsPanel from "./SettingsPanel";
 import CommandFactory from "../../BattleMap/Factories/CommandFactory";
@@ -328,7 +328,7 @@ export const ElementSettingsPanel = ({ dto, battlemapId }) => {
 
   return (
     <Subscribable commandPrefix={"element"} onMessage={updateSettings}>
-      <Tabs.Root defaultValue={"settings"} lazyMount marginTop={3} size="sm" variant="enclosed">
+      <SettingsTabsRoot defaultValue={"settings"} lazyMount marginTop={3} size="sm" variant="enclosed">
         <SettingsTabsList>
           <Tabs.Trigger value="settings">Settings</Tabs.Trigger>
           <Tabs.Trigger value="permissions">Permissions</Tabs.Trigger>
@@ -336,30 +336,30 @@ export const ElementSettingsPanel = ({ dto, battlemapId }) => {
           {maskableGroups.length > 0 && <Tabs.Trigger value="token">Token</Tabs.Trigger>}
           <Tabs.Trigger value="direct" color={"darkgray"}>Direct edit</Tabs.Trigger>
         </SettingsTabsList>
-        <Tabs.Content value="settings">
+        <SettingsTabContent value="settings">
           <SettingsPanel
             dto={dto}
             editableKeyLabelDict={JsonProperties()}
             onSave={sendSettingsUpdate}
             showSearch={true}
           />
-        </Tabs.Content>
-        <Tabs.Content value="permissions">
+        </SettingsTabContent>
+        <SettingsTabContent value="permissions">
           <SecuritySettingsPanel dto={dto} type="ElementModel" />
-        </Tabs.Content>
-        <Tabs.Content value="props">
+        </SettingsTabContent>
+        <SettingsTabContent value="props">
           <PropertiesSettingsPanel dto={dto} type="ElementModel" />
-        </Tabs.Content>
+        </SettingsTabContent>
         {maskableGroups.length > 0 && (
-          <Tabs.Content value="token">
+          <SettingsTabContent value="token">
             <SettingsPanel
               dto={maskDto}
               editableKeyLabelDict={maskEditables}
               onSave={saveMaskSettings}
             />
-          </Tabs.Content>
+          </SettingsTabContent>
         )}
-        <Tabs.Content value="direct">
+        <SettingsTabContent value="direct">
             <JsonEditor
               key={directRevision}
               value={directValue}
@@ -371,8 +371,8 @@ export const ElementSettingsPanel = ({ dto, battlemapId }) => {
                 onClick={() => sendSettingsUpdate(directValue)}
               />
             </DButtonHorizontalContainer>
-        </Tabs.Content>
-      </Tabs.Root>
+        </SettingsTabContent>
+      </SettingsTabsRoot>
     </Subscribable>
   );
 };

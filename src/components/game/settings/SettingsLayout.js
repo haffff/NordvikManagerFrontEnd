@@ -95,6 +95,23 @@ export const SettingsNotice = ({ title, children, status = "info" }) => (
 
 // ─── Tabs ──────────────────────────────────────────────────────────────────────
 
+// The tabs of a settings window (game, map, element, card) fill it, and each tab fits in what's
+// left under the tab row (SettingsTabContent). So a tab that is one SettingsPanel scrolls only its
+// fields and keeps its Save in view at the bottom, as the player settings do; a tab with more in it
+// scrolls as a whole. (Without this the window itself scrolled, Save included.)
+export const SettingsTabsRoot = ({ children, ...props }) => (
+  <Tabs.Root flex="1" minHeight={0} display="flex" flexDirection="column" {...props}>
+    {children}
+  </Tabs.Root>
+);
+
+// One tab of a SettingsTabsRoot. No display here: Chakra hides the other tabs with the hidden attribute.
+export const SettingsTabContent = ({ children, ...props }) => (
+  <Tabs.Content flex="1" minHeight={0} overflowY="auto" {...props}>
+    {children}
+  </Tabs.Content>
+);
+
 // The tab row of a settings window (game, map, element, card): one line of short labels that
 // scrolls sideways when the window is narrow, instead of wrapping or running past its edge.
 export const SettingsTabsList = ({ children, ...props }) => (
