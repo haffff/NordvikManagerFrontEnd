@@ -18,6 +18,8 @@ pnpm test                         # Run tests (Vitest)
 pnpm test -- <test-path-or-pattern>  # Run a specific test file or pattern
 ```
 
+The react-icons packs (icons token files and pickers name by `iconPack`/`iconName`) aren't bundled: `vite/reactIconPacks.js` copies each pack's icon data to `icon-packs/<react-icons version>/<pack>.json` (the dev server answers the same paths, tests read them through `setupTests`' fetch), and `helpers/ReactIconPackLoaders.js` fetches one when an icon from it is first shown and draws it with react-icons' `GenIcon`. Bundled, the ~35 MB of packs made the build need over 2 GB of memory. Import single icons from `@react-icons/all-files` (or `uiComponents/icons/extraIcons.js`), never a whole `react-icons/<pack>`, or the pack is bundled again.
+
 ## Architecture
 
 NordvikManager is a collaborative online tabletop RPG platform. The frontend is a React SPA built around a **dockable panel layout** — there is no React Router. Navigation is purely state-driven:
