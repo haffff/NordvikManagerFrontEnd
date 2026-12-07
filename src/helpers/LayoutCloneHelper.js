@@ -1,3 +1,4 @@
+import * as Dockable from "@hlorenzi/react-dockable";
 import ClientMediator from "../ClientMediator";
 
 export const LayoutHelper = {
@@ -12,10 +13,19 @@ export const LayoutHelper = {
         if (typeof fn === "function") LayoutHelper._resolvePanelKey = fn;
     },
 
-    GetCloneForSaving: (rootPanel, battleMaps) => {
+    // floatingPanels (optional): the dock's floating windows. The minimized ones are
+    // saved too (as minimizedPanels), so the layout brings them back to the status bar;
+    // open floating windows are not part of a layout.
+    GetCloneForSaving: (rootPanel, battleMaps, floatingPanels) => {
         delete rootPanel["_contents"];
         let elementsDict = [];
         let res = LayoutHelper.ParsePanel(rootPanel, elementsDict);
+        delete res.minimizedPanels;
+        if (Array.isArray(floatingPanels)) {
+            res.minimizedPanels = floatingPanels
+                .filter(p => p?.isMinimized && (p.contentList?.length ?? 0) > 0)
+                .map(p => LayoutHelper.ParsePanel(p, elementsDict));
+        }
         res["_contents"] = elementsDict.map(x => {
             const battlemapObj = Object.values(battleMaps ?? {}).find(bm => bm.PanelContentID === x.id);
             let bmId = undefined;
@@ -56,11 +66,11 @@ export const LayoutHelper = {
 
     // Non-mutating variant for automatic/background saves — never touches the live
     // state.ref.current.rootPanel, and swallows any failure (returns null).
-    GetCloneForSavingSafe: (rootPanel, battleMaps) => {
+    GetCloneForSavingSafe: (rootPanel, battleMaps, floatingPanels) => {
         if (!rootPanel) return null;
         try {
             const { _contents, ...copy } = rootPanel;
-            return LayoutHelper.GetCloneForSaving(copy, battleMaps);
+            return LayoutHelper.GetCloneForSaving(copy, battleMaps, floatingPanels);
         } catch (e) {
             console.warn("LayoutHelper.GetCloneForSavingSafe: failed to serialize layout", e);
             return null;
@@ -133,7 +143,17 @@ export const LayoutHelper = {
         }
 
         const contents = clonedObject._contents || [];
+        // Saved minimized windows (layouts saved before they were kept have none: then the
+        // windows minimized now stay as they are).
+        const savedMinimized = clonedObject.minimizedPanels;
+        delete clonedObject.minimizedPanels;
         const loadedState = LayoutHelper.LoadElementsPanel(clonedObject, createElement, contents);
+        const minimizedPanels = Array.isArray(savedMinimized)
+            ? savedMinimized
+                .filter(p => p && typeof p === 'object')
+                .map(p => LayoutHelper.LoadElementsPanel({ ...p, splitPanels: [] }, createElement, contents))
+                .filter(p => p.contentList?.length > 0)
+            : null;
 
         if (!state || !state.ref || !state.ref.current) {
             console.warn('LayoutHelper.LoadLayoutState: state.ref.current is not available, cannot apply layout', { state });
@@ -142,6 +162,10 @@ export const LayoutHelper = {
 
         try {
             state.ref.current.rootPanel = loadedState;
+            if (minimizedPanels) {
+                // The layout's minimized windows replace the ones minimized now.
+                state.ref.current.floatingPanels = (state.ref.current.floatingPanels || []).filter(p => !p.isMinimized);
+            }
 
             // Collect ALL IDs across every source so idNext never reuses one:
             //   1. Content IDs from the saved layout's _contents
@@ -169,8 +193,28 @@ export const LayoutHelper = {
                 collectIds(fp);
             }
 
+            for (const mp of (minimizedPanels || [])) {
+                for (const c of mp.contentList) {
+                    if (typeof c.contentId === 'number') allIds.push(c.contentId);
+                }
+            }
+
             const maxId = allIds.length > 0 ? Math.max(...allIds) : 0;
             state.ref.current.idNext = (maxId || 0) + 1;
+
+            // Back as minimized floating windows, with new panel ids (a window open
+            // now may have the saved one) and a real Rect (JSON keeps only x/y/w/h).
+            for (const mp of (minimizedPanels || [])) {
+                const r = mp.rect || {};
+                state.ref.current.floatingPanels.push({
+                    ...mp,
+                    id: state.ref.current.idNext++,
+                    floating: true,
+                    isMinimized: true,
+                    rect: new Dockable.Rect(Number(r.x) || 0, Number(r.y) || 0, Number(r.w) || 500, Number(r.h) || 300),
+                    currentTabIndex: Math.max(0, Math.min(mp.contentList.length - 1, mp.currentTabIndex || 0)),
+                });
+            }
             state.commit();
         } catch (e) {
             console.error('LayoutHelper.LoadLayoutState: failed to apply layout to state', e, { loadedState, contents });

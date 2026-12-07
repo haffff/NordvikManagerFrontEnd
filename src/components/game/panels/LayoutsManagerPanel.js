@@ -129,7 +129,7 @@ export const LayoutsManagerPanel = ({ state, battlemapsRef }) => {
 
   const overwriteWithCurrent = (x) => {
     if (!window.confirm(`Overwrite "${x.name}" with your current panel arrangement?`)) return;
-    const clone = LayoutHelper.GetCloneForSaving(state.ref.current.rootPanel, battlemapsRef);
+    const clone = LayoutHelper.GetCloneForSaving(state.ref.current.rootPanel, battlemapsRef, state.ref.current.floatingPanels);
     WebSocketManagerInstance.Send(
       CommandFactory.CreateLayoutUpdateCommand({
         id: x.id,
@@ -175,7 +175,7 @@ export const LayoutsManagerPanel = ({ state, battlemapsRef }) => {
         })
       );
     } else {
-      const clone = LayoutHelper.GetCloneForSaving(state.ref.current.rootPanel, battlemapsRef);
+      const clone = LayoutHelper.GetCloneForSaving(state.ref.current.rootPanel, battlemapsRef, state.ref.current.floatingPanels);
       WebSocketManagerInstance.Send(
         CommandFactory.CreateLayoutAddCommand({ name: data.name, value: JSON.stringify(clone) })
       );
