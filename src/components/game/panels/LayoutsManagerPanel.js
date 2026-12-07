@@ -279,7 +279,7 @@ export const LayoutsManagerPanel = ({ state, battlemapsRef }) => {
             <Accordion.Item value="players">
               <Accordion.ItemTrigger data-testid="player-layouts-toggle">
                 <HStack flex="1" gap={2}>
-                  <Text fontSize="sm">Layout for each player (yours too)</Text>
+                  <Text fontSize="sm">Layout for each player</Text>
                   {ownLayouts > 0 && (
                     <Badge size="sm" colorPalette="green" variant="subtle">{ownLayouts} with their own</Badge>
                   )}
