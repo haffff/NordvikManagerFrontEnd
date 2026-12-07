@@ -1,5 +1,6 @@
 import * as React from "react";
-import { Badge, Box, For, Heading, HStack, Stack, Text } from "@chakra-ui/react";
+import { Accordion, Badge, Box, For, Heading, HStack, Icon, Stack, Text } from "@chakra-ui/react";
+import { FaChevronDown } from "@react-icons/all-files/fa/FaChevronDown";
 import * as Dockable from "@hlorenzi/react-dockable";
 import DockableHelper from "../../../helpers/DockableHelper";
 import { FaCheck } from "@react-icons/all-files/fa/FaCheck";
@@ -231,6 +232,7 @@ export const LayoutsManagerPanel = ({ state, battlemapsRef }) => {
   );
   const layoutOfPlayer = (playerId) => layouts.find((l) => (l.playerIds ?? []).includes(playerId))?.id ?? GAME_DEFAULT;
   const playerName = (id) => players.find((p) => p.id === id)?.name;
+  const ownLayouts = players.filter((p) => layoutOfPlayer(p.id) !== GAME_DEFAULT).length;
 
   return (
     <BasePanel>
@@ -273,45 +275,61 @@ export const LayoutsManagerPanel = ({ state, battlemapsRef }) => {
         </Box>
 
         {players.length > 0 && (
-          <Box>
-            <Text fontSize="xs" color="gray.400" mb={1}>Layout for each player (yours too)</Text>
-            <Stack gap={1}>
-              {players.map((p) => {
-                const value = layoutOfPlayer(p.id);
-                return (
-                  <HStack key={p.id} gap={2} data-testid={`player-layout-${p.id}`}>
-                    <Text fontSize="sm" flex="1" truncate>{p.name}</Text>
-                    <Box flex="1">
-                      <SelectRoot
-                        collection={playerCollection}
-                        value={[value]}
-                        onValueChange={(e) => e.value[0] && e.value[0] !== value && assignLayout(p.id, e.value[0])}
-                        size="xs"
-                      >
-                        <SelectTrigger>
-                          <SelectValueText>
-                            {() => playerCollection.items.find((o) => o.value === value)?.label}
-                          </SelectValueText>
-                        </SelectTrigger>
-                        <SelectContent zIndex={9999}>
-                          <For each={playerCollection.items}>
-                            {(o, i) => (
-                              <SelectItem key={i} item={o} selected={o.value === value}>
-                                {o.label}
-                              </SelectItem>
-                            )}
-                          </For>
-                        </SelectContent>
-                      </SelectRoot>
-                    </Box>
-                  </HStack>
-                );
-              })}
-            </Stack>
-            <Text fontSize="xs" color="gray.500" mt={1}>
-              Players who have "Remember each player's layout" keep their own arrangement.
-            </Text>
-          </Box>
+          <Accordion.Root collapsible variant="enclosed" size="sm">
+            <Accordion.Item value="players">
+              <Accordion.ItemTrigger data-testid="player-layouts-toggle">
+                <HStack flex="1" gap={2}>
+                  <Text fontSize="sm">Layout for each player (yours too)</Text>
+                  {ownLayouts > 0 && (
+                    <Badge size="sm" colorPalette="green" variant="subtle">{ownLayouts} with their own</Badge>
+                  )}
+                </HStack>
+                <Accordion.ItemIndicator>
+                  <Icon as={FaChevronDown} boxSize="10px" />
+                </Accordion.ItemIndicator>
+              </Accordion.ItemTrigger>
+              <Accordion.ItemContent>
+                <Box pb={2}>
+                  <Stack gap={1}>
+                    {players.map((p) => {
+                      const value = layoutOfPlayer(p.id);
+                      return (
+                        <HStack key={p.id} gap={2} data-testid={`player-layout-${p.id}`}>
+                          <Text fontSize="sm" flex="1" truncate>{p.name}</Text>
+                          <Box flex="1">
+                            <SelectRoot
+                              collection={playerCollection}
+                              value={[value]}
+                              onValueChange={(e) => e.value[0] && e.value[0] !== value && assignLayout(p.id, e.value[0])}
+                              size="xs"
+                            >
+                              <SelectTrigger>
+                                <SelectValueText>
+                                  {() => playerCollection.items.find((o) => o.value === value)?.label}
+                                </SelectValueText>
+                              </SelectTrigger>
+                              <SelectContent zIndex={9999}>
+                                <For each={playerCollection.items}>
+                                  {(o, i) => (
+                                    <SelectItem key={i} item={o} selected={o.value === value}>
+                                      {o.label}
+                                    </SelectItem>
+                                  )}
+                                </For>
+                              </SelectContent>
+                            </SelectRoot>
+                          </Box>
+                        </HStack>
+                      );
+                    })}
+                  </Stack>
+                  <Text fontSize="xs" color="gray.500" mt={1}>
+                    Players who have "Remember each player's layout" keep their own arrangement.
+                  </Text>
+                </Box>
+              </Accordion.ItemContent>
+            </Accordion.Item>
+          </Accordion.Root>
         )}
 
         <Stack gap={1}>

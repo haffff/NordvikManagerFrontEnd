@@ -193,6 +193,7 @@ describe('LayoutsManagerPanel', () => {
       // Her row, and the badge on Exploration (her layout).
       expect(screen.getAllByText('Gina (you)')).toHaveLength(2);
       expect(screen.queryByText('Bot')).toBeNull();
+      expect(screen.getByText('1 with their own')).toBeInTheDocument(); // the accordion's header
       expect(selectOf('p-gm')).toHaveValue('layout-B');
       expect(selectOf('p-alice')).toHaveValue('__default');
     });
