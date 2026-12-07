@@ -139,14 +139,6 @@ export const GameSettingsPanel = () => {
 
   const advancedEditables = [
     {
-      key: "untrustedClientScripts",
-      property: true,
-      label:
-        "Use client scripts from not trusted source (Game will be marked as unsafe)",
-      toolTip: "",
-      type: "boolean",
-    },
-    {
       key: "disallowPlayerLayouts",
       property: true,
       label: "Prevent players from saving their own layouts",
