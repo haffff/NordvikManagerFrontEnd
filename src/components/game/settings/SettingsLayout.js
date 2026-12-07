@@ -106,8 +106,10 @@ export const SettingsTabsRoot = ({ children, ...props }) => (
 );
 
 // One tab of a SettingsTabsRoot. No display here: Chakra hides the other tabs with the hidden attribute.
+// A panel in it (SettingsPanel is a BasePanel: 100% high and wide) drops BasePanel's 1px margin,
+// which made it 2px bigger than the tab both ways: a scrollbar on each side for nothing.
 export const SettingsTabContent = ({ children, ...props }) => (
-  <Tabs.Content flex="1" minHeight={0} overflowY="auto" {...props}>
+  <Tabs.Content flex="1" minHeight={0} overflowY="auto" css={{ "& > .nm_basePanel": { margin: 0 } }} {...props}>
     {children}
   </Tabs.Content>
 );
