@@ -18,6 +18,8 @@ pnpm test                         # Run tests (Vitest)
 pnpm test -- <test-path-or-pattern>  # Run a specific test file or pattern
 ```
 
+The build scripts give Node a 4 GB heap (`NODE_OPTIONS=--max-old-space-size=4096`): the GM build needs more than Node's default of about 2 GB, and CI runs these scripts (`pnpm run buildci_*`), so keep the option on any new build script.
+
 ## Architecture
 
 NordvikManager is a collaborative online tabletop RPG platform. The frontend is a React SPA built around a **dockable panel layout** — there is no React Router. Navigation is purely state-driven:

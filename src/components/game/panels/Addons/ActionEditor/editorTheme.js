@@ -6,7 +6,6 @@ export const T = {
   surface: themeColors.background,
   raised: themeColors.surfaceCard,
   hover: themeColors.surfaceHover,
-  selected: "rgba(66,153,225,0.16)", // no theme token for a selected row yet
   border: themeColors.border,
   text: themeColors.text,
   muted: themeColors.textMuted,
