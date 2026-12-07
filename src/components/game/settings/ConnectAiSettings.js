@@ -37,14 +37,14 @@ const CopyBlock = ({ text, label }) => (
   </Box>
 );
 
-/** One click for Claude Desktop: an extension to open, which asks for the token. */
+/** One click for Claude Desktop: an extension to add in its Settings → Desktop app → Extensions, which asks for the token. */
 const ClaudeDesktopSetup = ({ app, created, url }) => (
   <Stack gap={2}>
     <Button size="xs" alignSelf="flex-start" colorPalette="blue" onClick={() => downloadClaudeDesktopExtension(url, created.info)}>
       <FaDownload /> Download for Claude Desktop
     </Button>
     <Box as="ol" fontSize="xs" pl={5} style={{ listStyle: "decimal" }}>
-      <li>Open the downloaded file (double-click it, or drag it onto Claude Desktop) and choose Install.</li>
+      <li>In Claude Desktop, open Settings → Desktop app → Extensions, drag the downloaded file onto that page and choose Install.</li>
       <li>When Claude asks for the connection token, paste the token above.</li>
       <li>Start a new chat: the game's tools are there. Nothing else to install.</li>
     </Box>

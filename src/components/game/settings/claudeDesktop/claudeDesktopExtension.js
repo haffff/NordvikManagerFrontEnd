@@ -2,8 +2,8 @@ import bridgeScript from "./nordvik-bridge.cjs?raw";
 import { zipStore } from "../../../../helpers/zipStore";
 
 // A Claude Desktop extension (.mcpb: a zip with manifest.json and a small Node server) for one
-// connection to this game: opened, Claude Desktop installs it and asks for the token, which it
-// keeps in the system's secret store. The file holds the game's address but no secret. The
+// connection to this game: dropped on Claude Desktop's Settings → Desktop app → Extensions, it
+// installs and asks for the token, which it keeps in the system's secret store. The file holds the game's address but no secret. The
 // server is nordvik-bridge.cjs, run with Claude Desktop's own Node.js: nothing else to install.
 // Manifest format: https://github.com/modelcontextprotocol/mcpb/blob/main/MANIFEST.md
 
