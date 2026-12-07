@@ -18,7 +18,7 @@ pnpm test                         # Run tests (Vitest)
 pnpm test -- <test-path-or-pattern>  # Run a specific test file or pattern
 ```
 
-The build scripts give Node a 4 GB heap (`NODE_OPTIONS=--max-old-space-size=4096`): the GM build needs more than Node's default of about 2 GB, and CI runs these scripts (`pnpm run buildci_*`), so keep the option on any new build script.
+The react-icons packs (icons token files and pickers name by `iconPack`/`iconName`) aren't bundled: `vite/reactIconPacks.js` copies each pack's icon data to `icon-packs/<react-icons version>/<pack>.json` (the dev server answers the same paths, tests read them through `setupTests`' fetch), and `helpers/ReactIconPackLoaders.js` fetches one when an icon from it is first shown and draws it with react-icons' `GenIcon`. Bundled, the ~35 MB of packs made the build need over 2 GB of memory. Import single icons from `@react-icons/all-files` (or `uiComponents/icons/extraIcons.js`), never a whole `react-icons/<pack>`, or the pack is bundled again.
 
 ## Architecture
 

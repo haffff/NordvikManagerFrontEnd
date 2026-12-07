@@ -2,6 +2,7 @@ import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'node:path'
 import fs from 'node:fs'
+import { reactIconPacks, iconPacksPath } from './vite/reactIconPacks.js'
 
 // Demo builds: every import of src/helpers/transport.js gets src/demo/DemoTransport.js
 // instead, so the app talks to the in-browser DemoServer. The token editor's build gets
@@ -66,7 +67,8 @@ export default defineConfig(({ mode }) => {
   // Merge file vars with process.env so cross-env vars (e.g. REACT_APP_MODE) take precedence
   const reactAppDefines = Object.fromEntries(
     // Defaults for optional vars, so code can read them in every build.
-    Object.entries({ REACT_APP_TOKEN_EDITOR_URL: '', ...fileEnv, ...process.env })
+    // REACT_APP_ICON_PACKS_PATH: where the react-icons packs are (vite/reactIconPacks.js).
+    Object.entries({ REACT_APP_TOKEN_EDITOR_URL: '', ...fileEnv, ...process.env, REACT_APP_ICON_PACKS_PATH: iconPacksPath })
       .filter(([k]) => k.startsWith('REACT_APP_'))
       .map(([k, v]) => [`process.env.${k}`, JSON.stringify(v)])
   )
@@ -89,6 +91,8 @@ export default defineConfig(({ mode }) => {
     cacheDir: appMode ? `node_modules/.vite-${appMode}` : 'node_modules/.vite',
     plugins: [
       react(),
+      // The react-icons packs, copied as data rather than bundled (see src/helpers/iconPacks.js).
+      reactIconPacks(),
       ...(isDemo ? [swapTransport('nordvik-demo-transport', 'src/demo/DemoTransport.js')] : []),
       ...(isTokens ? [swapTransport('nordvik-tokens-transport', 'src/tokenTool/ToolTransport.js')] : []),
       ...(isHost ? [hostBundle(({ ...fileEnv, ...process.env }).NORDVIK_WASM_BUNDLE)] : []),
