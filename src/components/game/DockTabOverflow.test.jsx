@@ -3,7 +3,7 @@ import { render, act, fireEvent, screen } from '@testing-library/react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import * as Dockable from '@hlorenzi/react-dockable';
 
-// A panel's tabs scroll without a scrollbar; when they don't all fit, a "…" after them
+// A panel's tabs scroll without a scrollbar; when they don't all fit, a "+N ▾" after them
 // lists every tab, and picking one switches to it.
 
 function setup() {
@@ -30,19 +30,19 @@ function tabsWiderThanTheirStrip() {
 
 afterEach(() => vi.restoreAllMocks());
 
-// The "…" of the panel holding these tabs (the dock has a root panel too).
+// The "+N ▾" of the panel holding these tabs (the dock has a root panel too).
 const moreTabsOf = (panel) => {
   const firstTab = screen.getByText(`Content ${panel.contentList[0].contentId}`);
   return firstTab.closest('[draggable]').querySelector('[title="All tabs"]');
 };
 
 describe('dock tabs that do not fit', () => {
-  it('shows no "…" while the tabs fit', () => {
+  it('shows no "+N ▾" while the tabs fit', () => {
     setup();
     expect(screen.queryByTitle('All tabs')).toBeNull();
   });
 
-  it('lists every tab under the "…", and switches to the one picked', () => {
+  it('lists every tab under the "+N ▾", and switches to the one picked', () => {
     tabsWiderThanTheirStrip();
     const { panel } = setup();
     const titles = panel.contentList.map((c) => `Content ${c.contentId}`);
@@ -60,13 +60,15 @@ describe('dock tabs that do not fit', () => {
     expect(screen.getAllByRole('button').filter((b) => titles.includes(b.textContent))).toHaveLength(0);
   });
 
-  it('a second click on the "…" closes the list', () => {
+  it('a second click on the "+N ▾" closes the list', () => {
     tabsWiderThanTheirStrip();
     const { panel } = setup();
     const title = `Content ${panel.contentList[1].contentId}`;
     const listed = () => screen.queryAllByRole('button').some((b) => b.textContent === title);
 
     const more = moreTabsOf(panel);
+    // "+N ▾": how many tabs are out of view (jsdom lays nothing out, so at least one).
+    expect(more.textContent).toMatch(/^\+[1-9]\d*$/);
     fireEvent.click(more);
     expect(listed()).toBe(true);
     fireEvent.click(more);
