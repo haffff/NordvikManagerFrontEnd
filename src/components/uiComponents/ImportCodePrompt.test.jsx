@@ -34,4 +34,32 @@ describe('ImportCodePrompt', () => {
     await userEvent.click(await screen.findByRole('button', { name: "Don't import" }));
     expect(await answer).toBe(false);
   });
+
+  // Asked again at once, while the last dialog is still closing: the new one opens (it used
+  // to stay closed, and the import waited for ever).
+  it('opens for a question asked while the last dialog closes', async () => {
+    renderWithProviders(<ImportCodePrompt />);
+
+    let first;
+    act(() => { first = askImportCode(inspection); });
+    await userEvent.click(await screen.findByRole('button', { name: 'Import anyway' }));
+    let second;
+    act(() => { second = askImportCode({ ...inspection, name: 'Crypt' }); });
+
+    expect(await first).toBe(true);
+    expect(await screen.findByText(/"Crypt" wasn't exported/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: "Don't import" }));
+    expect(await second).toBe(false);
+  });
+
+  it('declines a waiting question when another is asked', async () => {
+    renderWithProviders(<ImportCodePrompt />);
+
+    let first;
+    act(() => { first = askImportCode(inspection); });
+    act(() => { askImportCode({ ...inspection, name: 'Crypt' }); });
+
+    expect(await first).toBe(false);
+    expect(await screen.findByText(/"Crypt" wasn't exported/)).toBeTruthy();
+  });
 });
