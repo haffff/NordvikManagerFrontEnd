@@ -120,7 +120,8 @@ describe('AiSettingsTab', () => {
   it('follows a switch another GM flips', async () => {
     renderWithProviders(<AiSettingsTab forGm />);
     await screen.findByLabelText('Answer /ai in this game');
-    const onMessage = ActiveTransportManager.Subscribe.mock.calls[0][1];
+    // The switches' own subscription (the hook also listens for reconnects).
+    const onMessage = ActiveTransportManager.Subscribe.mock.calls.find(([key]) => String(key).startsWith('aiSwitches'))[1];
 
     gameProperties = [{ id: 'p1', name: 'enableLlms', value: 'false', parentId: 'game-1' }];
     onMessage({ command: 'property_update', data: { name: 'enableLlms', value: 'false' } });

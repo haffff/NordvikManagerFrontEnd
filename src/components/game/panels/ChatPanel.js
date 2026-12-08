@@ -64,8 +64,13 @@ export const stampKeys = (items) => (items ?? []).map(stampKey);
 // (older GM servers send none, and local "/c" results have none: those can't be deleted).
 export const messageIdOf = (item) => item?.id ?? item?.Id ?? item?.messageId ?? null;
 
+// A delete or clear the server refused (or failed) comes back to its sender with that result:
+// nothing was deleted, for anyone.
+const refused = (event) => event?.result != null && event.result !== "Ok";
+
 /** The chat after a chat_* push: a new message, one the GM deleted, or the GM's clear. */
 export const applyChatEvent = (items, event) => {
+  if ((event?.command === "chat_remove" || event?.command === "chat_clear") && refused(event)) return items;
   switch (event?.command) {
     case "chat_remove":
       return items.filter((item) => messageIdOf(item) !== event.data);
@@ -555,7 +560,7 @@ export const ChatPanel = () => {
   const onChatMessage = React.useCallback((event) => {
     setItems((prev) => applyChatEvent(prev, event));
     // After a clear, older pages are gone too.
-    if (event?.command === "chat_clear") {
+    if (event?.command === "chat_clear" && (event.result == null || event.result === "Ok")) {
       setReachedTop(false);
       setLoadedPages(0);
     }

@@ -2,6 +2,7 @@ import * as React from "react";
 import { ActiveWebHelper as WebHelper, ActiveTransportManager as WebSocketManagerInstance } from "../../../helpers/transport";
 import ClientMediator from "../../../ClientMediator";
 import UtilityHelper from "../../../helpers/UtilityHelper";
+import { useResyncKey } from "../../../helpers/resync";
 
 // The game's two AI switches (game properties, like the other game settings; the server's
 // AiSwitches): off unless "true", so AI is opt-in per game.
@@ -28,6 +29,9 @@ export const useAiSwitches = () => {
     return props;
   }, [gameId]);
 
+  // Back after a dropped connection: a switch flipped meanwhile is read again.
+  const resyncKey = useResyncKey();
+
   React.useEffect(() => {
     load();
     // Another GM (or this one in another panel) flips a switch: follow it.
@@ -38,7 +42,7 @@ export const useAiSwitches = () => {
       if (name === undefined || STATE_KEY[name]) load();
     });
     return () => WebSocketManagerInstance?.Unsubscribe?.(key);
-  }, [load]);
+  }, [load, resyncKey]);
 
   const set = React.useCallback(async (name, on) => {
     const value = on ? "true" : "false";

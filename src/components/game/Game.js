@@ -40,6 +40,7 @@ const MobileShell = React.lazy(() => import("./mobile/MobileShell"));
 import { resetTabs } from "./mobile/mobileTabs";
 import "../../stylesheets/dock.css";
 import { useDockFollowsItsBox } from "./hooks/useDockFollowsItsBox";
+import { clearMapUndo } from "../BattleMap/Helpers/mapUndo";
 
 export const Game = ({ gameID, onExit, centralSessionId, onAuthFailure }) => {
   // A player who joined via an invite link only ever learns the Central Server's
@@ -159,9 +160,10 @@ export const Game = ({ gameID, onExit, centralSessionId, onAuthFailure }) => {
   useResync(() => { if (isInitialized()) return refreshGame(); });
 
   // Reset the module-level initialization flag on unmount so that re-entering the same
-  // game (e.g. after being kicked and rejoining) triggers a fresh loadGame call.
+  // game (e.g. after being kicked and rejoining) triggers a fresh loadGame call. The map's
+  // undo history goes too: Ctrl+Z after rejoining must not bring back the last visit's changes.
   React.useEffect(() => {
-    return () => { resetInitialization(); };
+    return () => { resetInitialization(); clearMapUndo(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Game initialization effect - only run once when WebSocket is ready

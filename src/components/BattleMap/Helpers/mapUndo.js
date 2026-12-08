@@ -25,6 +25,7 @@ const COPIED_FIELDS = [
 ];
 
 const histories = new Map(); // mapId -> { undo: Entry[], redo: Entry[] }
+const removing = new Set(); // ids whose remove is being sent (a token waits for its values)
 const pendingAdds = new Map(); // tag -> step waiting for its id (the add's echo)
 let openGroup = null;
 
@@ -39,6 +40,7 @@ const newTag = () => (window.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.ran
 export function clearMapUndo() {
   histories.clear();
   pendingAdds.clear();
+  removing.clear();
   openGroup = null;
 }
 
@@ -174,14 +176,36 @@ async function propertiesOf(element) {
  * read first, so it comes back with them; everything else goes at once.
  */
 export async function sendRemove(element, mapId) {
-  if (!element?.id) return;
+  if (!element?.id || removing.has(element.id)) return; // already going (Delete pressed again)
   const step = { kind: "remove", mapId, id: element.id, data: addDataOf(element, mapId) };
   record(step);
   if (element.isToken) {
-    step.data.properties = asNewProperties(await propertiesOf(element));
+    // Its values are read before it goes (the server drops them with it), which can take a
+    // moment on a slow link: it's hidden meanwhile, so the Delete shows at once.
+    removing.add(element.id);
+    const wasVisible = element.visible !== false;
+    element.visible = false;
+    element.canvas?.requestRenderAll?.();
+    try {
+      step.data.properties = asNewProperties(await propertiesOf(element));
+    } finally {
+      removing.delete(element.id);
+    }
+    // Refused (still on the map a while after): shown again.
+    if (wasVisible) {
+      setTimeout(() => {
+        if (element.canvas?.getObjects?.().includes(element)) {
+          element.visible = true;
+          element.canvas.requestRenderAll?.();
+        }
+      }, REMOVE_REFUSED_AFTER_MS);
+    }
   }
   WebSocketManagerInstance.Send({ command: "element_remove", data: { id: element.id } });
 }
+
+// A token still on the map this long after its remove was sent was refused.
+export const REMOVE_REFUSED_AFTER_MS = 5000;
 
 const pick = (source, fields) => Object.fromEntries(fields.filter((f) => source?.[f] !== undefined).map((f) => [f, source[f]]));
 
@@ -238,11 +262,14 @@ function placedFields(part, matrix) {
 
 // ── Undoing ──────────────────────────────────────────────────────────────
 
-const near = (a, b) => (typeof a === "number" && typeof b === "number" ? Math.abs(a - b) < 0.5 : a === b);
+// Half a pixel is no move, but a scale of 1 → 1.4 is a resize: each field has its own tolerance.
+const TOLERANCE = { left: 0.5, top: 0.5, angle: 0.01 };
+const near = (a, b, field) =>
+  typeof a === "number" && typeof b === "number" ? Math.abs(a - b) < (TOLERANCE[field] ?? 1e-3) : a === b;
 
 function sameState(a, b) {
   const fields = new Set([...Object.keys(a.fields ?? {}), ...Object.keys(b.fields ?? {})]);
-  for (const f of fields) if (!near(a.fields?.[f], b.fields?.[f])) return false;
+  for (const f of fields) if (!near(a.fields?.[f], b.fields?.[f], f)) return false;
   if ("layer" in a || "layer" in b) if (a.layer !== b.layer) return false;
   if ("insideLayerIndex" in a || "insideLayerIndex" in b) if ((a.insideLayerIndex ?? 0) !== (b.insideLayerIndex ?? 0)) return false;
   return true;
@@ -251,7 +278,7 @@ function sameState(a, b) {
 // Whether the element on the map is still as the step left it.
 function stillAt(object, state) {
   for (const [f, value] of Object.entries(state.fields ?? {})) {
-    if (!near(object[f], value)) return false;
+    if (!near(object[f], value, f)) return false;
   }
   if ("layer" in state && object.layer !== state.layer) return false;
   if ("insideLayerIndex" in state && (object.insideLayerIndex ?? 0) !== (state.insideLayerIndex ?? 0)) return false;

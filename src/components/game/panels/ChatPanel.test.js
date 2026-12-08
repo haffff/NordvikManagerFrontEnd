@@ -62,6 +62,20 @@ describe('ChatPanel stampKey/stampKeys', () => {
 
 // What a chat_* push does to the list: a new message goes first, keyed by the id the server
 // stored it under; a GM's chat_remove drops that message; chat_clear empties the chat.
+describe('ChatPanel applyChatEvent: refused clean-up', () => {
+  const history = [{ id: 'm1', data: 'one' }, { id: 'm2', data: 'two' }];
+
+  it('a refused chat_clear or chat_remove changes nothing', () => {
+    expect(applyChatEvent(history, { command: 'chat_clear', result: 'NoPermission' })).toBe(history);
+    expect(applyChatEvent(history, { command: 'chat_remove', data: 'm1', result: 'Error' })).toBe(history);
+  });
+
+  it('an Ok (or result-less) one still applies', () => {
+    expect(applyChatEvent(history, { command: 'chat_clear', result: 'Ok' })).toEqual([]);
+    expect(applyChatEvent(history, { command: 'chat_remove', data: 'm1' }).map((m) => m.id)).toEqual(['m2']);
+  });
+});
+
 describe('ChatPanel applyChatEvent', () => {
   const history = stampKeys([{ id: 'm2', data: 'second' }, { id: 'm1', data: 'first' }]);
 

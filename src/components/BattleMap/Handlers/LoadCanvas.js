@@ -86,6 +86,14 @@ export default function createLoadCanvas(deps) {
 
     LoadBMSubscriptions(editor.canvas, references);
 
+    // Paint's eraser listens on the same mouse events, which LoadBMSubscriptions just cleared:
+    // put it back if it's on, or it goes dead and choosing it again does nothing (it's "on").
+    if (editor.canvas.paintEraser) {
+      editor.canvas.on("mouse:down", editor.canvas.paintEraser.down);
+      editor.canvas.on("mouse:move", editor.canvas.paintEraser.move);
+      editor.canvas.on("mouse:up", editor.canvas.paintEraser.up);
+    }
+
     // After LoadBMSubscriptions: its canvas.off(key) clears every listener for those events.
     BattleMapServices.BMQueryService.Load();
 

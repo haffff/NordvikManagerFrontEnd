@@ -115,6 +115,23 @@ describe('mapUndo: removes', () => {
     expect(lastSent().data.properties).toEqual([{ name: 'hp', value: '7' }]);
   });
 
+  it("hides a token at once while its values are read, and a second Delete doesn't remove it twice", async () => {
+    const r = rect();
+    r.isToken = true;
+    r.visible = true;
+    let answer;
+    getAsyncMock.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+
+    const first = sendRemove(r, MAP);
+    expect(r.visible).toBe(false); // gone from view before the server answers
+    await sendRemove(r, MAP); // Delete pressed again meanwhile
+    answer([]);
+    await first;
+
+    expect(sent().filter((c) => c.command === 'element_remove')).toHaveLength(1);
+    expect(undoCounts(MAP).undo).toBe(1);
+  });
+
   it('removes together what was removed together (undone in one go)', async () => {
     const a = rect();
     const b = rect();
@@ -167,6 +184,17 @@ describe('mapUndo: changes', () => {
     expect(toastMock).toHaveBeenCalledWith(expect.objectContaining({ title: 'Nothing to undo' }));
     // Gone from the undo list, so the next Ctrl+Z goes on.
     expect(undoCounts(MAP).undo).toBe(0);
+  });
+
+  it('records a resize under 50% (scale has its own, small tolerance), not a half-pixel move', () => {
+    const t = token({ left: 0, top: 0, scaleX: 1.4, scaleY: 1.4 });
+    recordUpdate(MAP, t, { fields: { left: 0, top: 0, scaleX: 1, scaleY: 1 } }, { fields: { left: 0, top: 0, scaleX: 1.4, scaleY: 1.4 } });
+    recordUpdate(MAP, t, { fields: { left: 0, top: 0 } }, { fields: { left: 0.3, top: 0.2 } });
+    expect(undoCounts(MAP).undo).toBe(1);
+
+    undo(MAP, canvasWith(t), 'bm');
+    expect(lastSent()).toMatchObject({ action: 'transform' });
+    expect(JSON.parse(lastSent().data.object)).toMatchObject({ scaleX: 1, scaleY: 1 });
   });
 
   it('skips a change to an element that is gone', () => {
