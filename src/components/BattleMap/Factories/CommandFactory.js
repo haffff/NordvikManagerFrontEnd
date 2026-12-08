@@ -52,6 +52,10 @@ export const CommandFactory = {
     CreateLayoutForceCommand: (id) => {
         return { command: "layout_forcechange", data: id };
     },
+    // The layout a player gets on joining, in place of the game's default (layoutId null = the default).
+    CreateLayoutAssignCommand: (playerId, layoutId) => {
+        return { command: "layout_assign", data: { playerId, layoutId: layoutId ?? null } };
+    },
     CreateUpdatePermissionsCommand: (id, dtoType, permissions) => {
         return { command: "permission_update", data: { id, entityType: dtoType, permissions } }
     },

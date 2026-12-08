@@ -49,6 +49,7 @@ vi.mock('../../BattleMap/Factories/CommandFactory', () => ({
     CreateLayoutUpdateCommand: (data) => ({ command: 'layout_update', data }),
     CreateLayoutRemoveCommand: (id) => ({ command: 'layout_remove', data: id }),
     CreateLayoutForceCommand: (id) => ({ command: 'layout_forcechange', data: id }),
+    CreateLayoutAssignCommand: (playerId, layoutId) => ({ command: 'layout_assign', data: { playerId, layoutId: layoutId ?? null } }),
     CreateLayoutAddCommand: (data) => ({ command: 'layout_add', data }),
     CreateUpdatePermissionsCommand: (id, entityType, permissions) => ({
       command: 'permission_update', data: { id, entityType, permissions },
@@ -58,6 +59,7 @@ vi.mock('../../BattleMap/Factories/CommandFactory', () => ({
 
 import { ActiveWebHelper as WebHelper, ActiveTransportManager as Transport } from '../../../helpers/transport';
 import { LayoutsManagerPanel } from './LayoutsManagerPanel';
+import ClientMediator from '../../../ClientMediator';
 
 const EMPTY = '00000000-0000-0000-0000-000000000000';
 const LAYOUTS = [
@@ -159,5 +161,63 @@ describe('LayoutsManagerPanel', () => {
     act(() => subHandlers['layout_update']({ data: { id: 'layout-B', default: true } }));
 
     expect(screen.getByTestId('default-select')).toHaveValue('layout-B');
+  });
+
+  describe('layout for each player', () => {
+    const PLAYERS = [
+      { id: 'p-alice', name: 'Alice' },
+      { id: 'p-gm', name: 'Gina' },
+      { id: 'p-bot', name: 'Bot', isAgent: true },
+    ];
+    beforeEach(() => {
+      ClientMediator.sendCommand.mockImplementation((panel, cmd) => {
+        if (cmd === 'GetGameId') return 'game-1';
+        if (cmd === 'GetLayout') return { id: 'layout-A' };
+        if (cmd === 'GetPlayers') return PLAYERS;
+        if (cmd === 'GetCurrentPlayer') return { id: 'p-gm' };
+        return undefined;
+      });
+      WebHelper.get.mockImplementation((path, cb) => cb([
+        { ...LAYOUTS[0] },
+        { ...LAYOUTS[1], playerIds: ['p-gm'] },
+      ]));
+    });
+    const selectOf = (playerId) => screen.getByTestId(`player-layout-${playerId}`).querySelector('select');
+
+    it('lists the people (you first, no AI players) with the layout each gets', async () => {
+      render();
+      await ready();
+
+      const rows = screen.getAllByTestId(/^player-layout-/);
+      expect(rows.map((r) => r.dataset.testid)).toEqual(['player-layout-p-gm', 'player-layout-p-alice']);
+      // Her row, and the badge on Exploration (her layout).
+      expect(screen.getAllByText('Gina (you)')).toHaveLength(2);
+      expect(screen.queryByText('Bot')).toBeNull();
+      expect(screen.getByText('1 with their own')).toBeInTheDocument(); // the accordion's header
+      expect(selectOf('p-gm')).toHaveValue('layout-B');
+      expect(selectOf('p-alice')).toHaveValue('__default');
+    });
+
+    it('picking a layout sends layout_assign; the game default sends null', async () => {
+      render();
+      await ready();
+
+      fireEvent.change(selectOf('p-alice'), { target: { value: 'layout-A' } });
+      expect(Transport.Send).toHaveBeenCalledWith({ command: 'layout_assign', data: { playerId: 'p-alice', layoutId: 'layout-A' } });
+      expect(selectOf('p-alice')).toHaveValue('layout-A');
+
+      fireEvent.change(selectOf('p-gm'), { target: { value: '__default' } });
+      expect(Transport.Send).toHaveBeenCalledWith({ command: 'layout_assign', data: { playerId: 'p-gm', layoutId: null } });
+      expect(selectOf('p-gm')).toHaveValue('__default');
+    });
+
+    it("another GM's layout_assign moves the player", async () => {
+      render();
+      await ready();
+
+      act(() => subHandlers['layout_assign']({ result: 'Ok', data: { playerId: 'p-alice', layoutId: 'layout-B' } }));
+
+      expect(selectOf('p-alice')).toHaveValue('layout-B');
+    });
   });
 });

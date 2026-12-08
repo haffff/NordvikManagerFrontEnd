@@ -1,5 +1,6 @@
 import * as React from "react";
-import { Badge, Box, For, Heading, HStack, Stack, Text } from "@chakra-ui/react";
+import { Accordion, Badge, Box, For, Heading, HStack, Icon, Stack, Text } from "@chakra-ui/react";
+import { FaChevronDown } from "@react-icons/all-files/fa/FaChevronDown";
 import * as Dockable from "@hlorenzi/react-dockable";
 import DockableHelper from "../../../helpers/DockableHelper";
 import { FaCheck } from "@react-icons/all-files/fa/FaCheck";
@@ -43,6 +44,26 @@ const EVERYONE = UtilityHelper.EmptyGuid;
 // exists and carries the SEE bit. NOT_SET (-1) / NONE (0) mean not shared.
 const isSharedBits = (bits) => typeof bits === "number" && bits > 0 && (bits & PERM.SEE) === PERM.SEE;
 
+// A player's row in "Layout for each player": the game's default, or one of the layouts.
+const GAME_DEFAULT = "__default";
+
+// The people who join the game (AI players don't load a layout), you first.
+const playersForLayouts = () => {
+  const players = ClientMediator.sendCommand("Game", "GetPlayers") ?? [];
+  const me = ClientMediator.sendCommand("Game", "GetCurrentPlayer")?.id;
+  return players
+    .filter((p) => p?.id && !p.isAgent)
+    .map((p) => ({ id: p.id, name: p.id === me ? `${p.name ?? "You"} (you)` : p.name ?? "Player" }))
+    .sort((a, b) => (b.id === me) - (a.id === me));
+};
+
+// Moves a player to that layout (null = the game's default) in the list's playerIds.
+const withAssignment = (layouts, playerId, layoutId) =>
+  layouts?.map((l) => {
+    const others = (l.playerIds ?? []).filter((id) => id !== playerId);
+    return { ...l, playerIds: l.id === layoutId ? [...others, playerId] : others };
+  });
+
 export const LayoutsManagerPanel = ({ state, battlemapsRef }) => {
   const [serverLayouts, setServerLayouts] = React.useState(undefined);
   const [selectedLayout, setSelectedLayout] = React.useState();
@@ -55,6 +76,8 @@ export const LayoutsManagerPanel = ({ state, battlemapsRef }) => {
   const ctx = Dockable.useContentContext();
   ctx.setTitle("Layouts");
   ctx.setPreferredSize(560, 640);
+
+  const [players] = React.useState(playersForLayouts);
 
   const layoutsRef = React.useRef(serverLayouts);
   layoutsRef.current = serverLayouts;
@@ -127,6 +150,19 @@ export const LayoutsManagerPanel = ({ state, battlemapsRef }) => {
     toaster.create({ title: "Default layout set", type: "success", duration: 3000 });
   };
 
+  const assignLayout = (playerId, value) => {
+    const layoutId = value === GAME_DEFAULT ? null : value;
+    WebSocketManagerInstance.Send(CommandFactory.CreateLayoutAssignCommand(playerId, layoutId));
+    setServerLayouts((prev) => withAssignment(prev, playerId, layoutId));
+  };
+
+  // Another GM gave a player their layout.
+  const onLayoutAssign = (event) => {
+    const d = event?.data;
+    if (!d?.playerId || (event.result && event.result !== "Ok")) return;
+    setServerLayouts((prev) => withAssignment(prev, d.playerId, d.layoutId ?? null));
+  };
+
   const overwriteWithCurrent = (x) => {
     if (!window.confirm(`Overwrite "${x.name}" with your current panel arrangement?`)) return;
     const clone = LayoutHelper.GetCloneForSaving(state.ref.current.rootPanel, battlemapsRef, state.ref.current.floatingPanels);
@@ -188,11 +224,21 @@ export const LayoutsManagerPanel = ({ state, battlemapsRef }) => {
     () => createListCollection({ items: layouts.map((l) => ({ value: l.id, label: l.name })) }),
     [serverLayouts]
   );
+  const playerCollection = React.useMemo(
+    () => createListCollection({
+      items: [{ value: GAME_DEFAULT, label: "Game's default" }, ...layouts.map((l) => ({ value: l.id, label: l.name }))],
+    }),
+    [serverLayouts]
+  );
+  const layoutOfPlayer = (playerId) => layouts.find((l) => (l.playerIds ?? []).includes(playerId))?.id ?? GAME_DEFAULT;
+  const playerName = (id) => players.find((p) => p.id === id)?.name;
+  const ownLayouts = players.filter((p) => layoutOfPlayer(p.id) !== GAME_DEFAULT).length;
 
   return (
     <BasePanel>
       <Subscribable commandPrefix="layout_update" onMessage={onLayoutUpdate} />
       <Subscribable commandPrefix="permission_update" onMessage={onPermissionUpdate} />
+      <Subscribable commandPrefix="layout_assign" onMessage={onLayoutAssign} />
       <CollectionSyncer
         collection={serverLayouts}
         setCollection={setServerLayouts}
@@ -204,7 +250,7 @@ export const LayoutsManagerPanel = ({ state, battlemapsRef }) => {
         <Heading size="md">Layouts</Heading>
 
         <Box>
-          <Text fontSize="xs" color="gray.400" mb={1}>Default layout for new players</Text>
+          <Text fontSize="xs" color="gray.400" mb={1}>Default layout: what everyone gets on joining, unless they have their own below</Text>
           <SelectRoot
             collection={collection}
             value={defaultId ? [defaultId] : []}
@@ -228,6 +274,64 @@ export const LayoutsManagerPanel = ({ state, battlemapsRef }) => {
           </SelectRoot>
         </Box>
 
+        {players.length > 0 && (
+          <Accordion.Root collapsible variant="enclosed" size="sm">
+            <Accordion.Item value="players">
+              <Accordion.ItemTrigger data-testid="player-layouts-toggle">
+                <HStack flex="1" gap={2}>
+                  <Text fontSize="sm">Layout for each player</Text>
+                  {ownLayouts > 0 && (
+                    <Badge size="sm" colorPalette="green" variant="subtle">{ownLayouts} with their own</Badge>
+                  )}
+                </HStack>
+                <Accordion.ItemIndicator>
+                  <Icon as={FaChevronDown} boxSize="10px" />
+                </Accordion.ItemIndicator>
+              </Accordion.ItemTrigger>
+              <Accordion.ItemContent>
+                <Box pb={2}>
+                  <Stack gap={1}>
+                    {players.map((p) => {
+                      const value = layoutOfPlayer(p.id);
+                      return (
+                        <HStack key={p.id} gap={2} data-testid={`player-layout-${p.id}`}>
+                          <Text fontSize="sm" flex="1" truncate>{p.name}</Text>
+                          <Box flex="1">
+                            <SelectRoot
+                              collection={playerCollection}
+                              value={[value]}
+                              onValueChange={(e) => e.value[0] && e.value[0] !== value && assignLayout(p.id, e.value[0])}
+                              size="xs"
+                            >
+                              <SelectTrigger>
+                                <SelectValueText>
+                                  {() => playerCollection.items.find((o) => o.value === value)?.label}
+                                </SelectValueText>
+                              </SelectTrigger>
+                              <SelectContent zIndex={9999}>
+                                <For each={playerCollection.items}>
+                                  {(o, i) => (
+                                    <SelectItem key={i} item={o} selected={o.value === value}>
+                                      {o.label}
+                                    </SelectItem>
+                                  )}
+                                </For>
+                              </SelectContent>
+                            </SelectRoot>
+                          </Box>
+                        </HStack>
+                      );
+                    })}
+                  </Stack>
+                  <Text fontSize="xs" color="gray.500" mt={1}>
+                    Players who have "Remember each player's layout" keep their own arrangement.
+                  </Text>
+                </Box>
+              </Accordion.ItemContent>
+            </Accordion.Item>
+          </Accordion.Root>
+        )}
+
         <Stack gap={1}>
           {layouts.map((x) => (
             <DListItem key={x.id} isSelected={selectedLayout?.id === x.id}>
@@ -235,6 +339,11 @@ export const LayoutsManagerPanel = ({ state, battlemapsRef }) => {
                 <Text>{x.name}</Text>
                 {x.default && <Badge size="sm" colorPalette="yellow" variant="subtle">★ default</Badge>}
                 {shared[x.id] && <Badge size="sm" colorPalette="blue" variant="subtle">shared</Badge>}
+                {(x.playerIds ?? []).map(playerName).filter(Boolean).length > 0 && (
+                  <Badge size="sm" colorPalette="green" variant="subtle">
+                    {(x.playerIds ?? []).map(playerName).filter(Boolean).join(", ")}
+                  </Badge>
+                )}
               </HStack>
               <DListItemsButtonContainer>
                 <DListItemButton label="Remove" color="red" icon={IoIosRemoveCircleOutline}
