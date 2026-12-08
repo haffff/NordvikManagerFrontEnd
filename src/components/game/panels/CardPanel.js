@@ -189,7 +189,11 @@ function mountBridge(iframe, html, nonce, cardApi, cardId, additionalArguments, 
       if (typeof directive !== "string" || !BLOCKED_DIRECTIVES.has(directive)) return;
       if (blockedReports >= MAX_BLOCKED_PER_CARD) return;
       blockedReports += 1;
-      recordBlocked({ source: "card", addon: addonKey ?? null, cardId, card: cardName ?? null, directive, origin });
+      // New to this session: also to the game's event log (the server checks it and logs
+      // it once), so the GM sees what happened on players' screens and in popouts.
+      if (recordBlocked({ source: "card", addon: addonKey ?? null, cardId, card: cardName ?? null, directive, origin })) {
+        WebSocketManagerInstance.Send({ command: "sandbox_blocked", data: { cardId, origin, directive } });
+      }
       return;
     }
 
