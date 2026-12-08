@@ -105,9 +105,17 @@ export const SettingsTabsRoot = ({ children, ...props }) => (
   </Tabs.Root>
 );
 
-// One tab of a SettingsTabsRoot. No display here: Chakra hides the other tabs with the hidden attribute.
+// One tab of a SettingsTabsRoot: a column, so a settings form (a SettingsPanel) shrinks to scroll
+// its own fields and what's under it (the card's Template, "Update from template") stays in view
+// instead of below the fold. Such a form keeps some height; past that the tab scrolls as a whole.
+// The display only applies to the shown tab: Chakra hides the others with the hidden attribute.
+const tabColumn = {
+  "&:not([hidden])": { display: "flex", flexDirection: "column" },
+  "& > .nm_basePanel:not(:only-child)": { minHeight: "240px" },
+};
+
 export const SettingsTabContent = ({ children, ...props }) => (
-  <Tabs.Content flex="1" minHeight={0} overflowY="auto" {...props}>
+  <Tabs.Content flex="1" minHeight={0} overflowY="auto" css={tabColumn} {...props}>
     {children}
   </Tabs.Content>
 );
