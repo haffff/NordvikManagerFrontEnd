@@ -100,10 +100,11 @@ describe('CardSettingsPanel', () => {
     expect(screen.getByTestId('settings-name').textContent).toBe('Hobgoblin');
   });
 
-  // ── Template picker ─────────────────────────────────────────────────────
+  // ── Template tab ────────────────────────────────────────────────────────
   // A card can be pointed at another template: e.g. imported from another game
-  // whose template wasn't found, or made from an addon's internal one.
-  describe('template picker', () => {
+  // whose template wasn't found, or made from an addon's internal one; and its
+  // template copied onto it again after the template was edited.
+  describe('template tab', () => {
     const templates = [
       { id: 't-sheet', name: 'Imperium Maledictum', key: 'roll20compat_imperium', mainResource: 'res-sheet', additionalResources: ['res-js'] },
       { id: 't-plain', name: 'Plain', key: null, mainResource: 'res-plain', additionalResources: [] },
@@ -180,6 +181,27 @@ describe('CardSettingsPanel', () => {
       renderWithProviders(<CardSettingsPanel cardId="card-1" />);
       await select();
       expect(screen.getByRole('button', { name: 'Use this template' })).toBeDisabled();
+    });
+
+    it("updates the card from its own template: its page again, the link unchanged", async () => {
+      cardProps = [{ id: 'p-link', name: 'template_id', value: 't-sheet', parentId: 'card-1' }];
+      renderWithProviders(<CardSettingsPanel cardId="card-1" />);
+      await select();
+      expect(screen.getByText(/Copies "Imperium Maledictum" onto this card again/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Update from template' }));
+
+      await waitFor(() => expect(transport.Send).toHaveBeenCalledWith(expect.objectContaining({ command: 'card_update' })));
+      const update = transport.Send.mock.calls.map(([c]) => c).find((c) => c.command === 'card_update');
+      expect(update.data).toMatchObject({ id: 'card-1', mainResource: 'res-sheet', additionalResources: ['res-js'] });
+      expect(transport.postAsync).not.toHaveBeenCalled();
+    });
+
+    it("can't update from a template that isn't in this game, and says why", async () => {
+      cardProps = [{ id: 'p-link', name: 'template_id', value: 'gone', parentId: 'card-1' }];
+      renderWithProviders(<CardSettingsPanel cardId="card-1" />);
+      await select();
+      expect(screen.getByRole('button', { name: 'Update from template' })).toBeDisabled();
+      expect(screen.getByText(/no template in this game to update from/)).toBeInTheDocument();
     });
   });
 });
