@@ -6,6 +6,7 @@ import createCache from '@emotion/cache';
 import { EnvironmentProvider } from '@chakra-ui/react';
 import { mirrorGameCss } from '../../../helpers/popoutGameCss';
 import { makePanelContentContext } from '../../../helpers/panelContentContext';
+import { Toaster } from '../../ui/toaster';
 
 // layoutPanel.rect tracks the actual OS window dimensions so canvas-based panels
 // (e.g. Battlemap) can size themselves correctly.
@@ -217,7 +218,11 @@ export const BrowserWindowPortal = ({ children, title = 'Panel', contentId, onCl
                     React.createElement('div', {
                         style: { width: '100vw', height: '100vh', overflow: 'hidden', display: 'flex', flexDirection: 'column' }
                     }, children)
-                )
+                ),
+                // Notices (toasts) shown while this window is in front: the main window's
+                // Toaster renders into the main page, out of sight. Same store, so a toast
+                // shows in both, and closing it in one closes it in both.
+                React.createElement(Toaster)
             )
         ),
         mountNode
