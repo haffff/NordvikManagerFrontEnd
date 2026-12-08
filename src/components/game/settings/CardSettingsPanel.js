@@ -1,6 +1,6 @@
 import * as React from "react";
-import { Tabs, Box, Button, HStack, Icon, NativeSelect, Text } from "@chakra-ui/react";
-import { SettingsTabContent, SettingsTabsList, SettingsTabsRoot } from "./SettingsLayout";
+import { Tabs, Button, Field, HStack, Icon, NativeSelect } from "@chakra-ui/react";
+import { SettingCard, SettingsColumn, SettingsGroup, SettingsNotice, SettingsTabContent, SettingsTabsList, SettingsTabsRoot } from "./SettingsLayout";
 import * as Dockable from "@hlorenzi/react-dockable";
 import { ActiveTransportManager as WebSocketManagerInstance } from "../../../helpers/transport";
 import Subscribable from "../../uiComponents/base/Subscribable";
@@ -10,19 +10,20 @@ import { BasePanel } from "../../uiComponents/base/BasePanel";
 import { SettingsPanelWithPropertySettings } from "./SettingsPanelWithPropertySettings";
 import { ActiveWebHelper as WebHelper } from "../../../helpers/transport";
 import { toaster } from "../../ui/toaster";
-import { FaArrowUp } from "@react-icons/all-files/fa/FaArrowUp";
+import { FaSyncAlt } from "@react-icons/all-files/fa/FaSyncAlt";
 import ClientMediator from "../../../ClientMediator";
 import { tokenEditAction } from "../tokenEditing";
 import { usePermissions } from "../../../contexts/PermissionsContext";
 
-// Which template this card is made from (its "template_id"), and a way to pick another:
-// e.g. a card imported from another game whose template wasn't found, or one made from
-// an addon's internal template.
-const TemplatePicker = ({ cardId, loadTemplates, onChange }) => {
+// The card's Template tab: which template it's made from ("template_id"), switching it to
+// another (e.g. a card imported from another game whose template wasn't found, or one made
+// from an addon's internal template), and copying its template again after that was edited.
+// Both act at once: there's nothing to Save here.
+const TemplateTab = ({ cardId, loadTemplates, onChange, onUpdate }) => {
   const [templates, setTemplates] = React.useState(null);
   const [current, setCurrent] = React.useState("");
   const [chosen, setChosen] = React.useState("");
-  const [saving, setSaving] = React.useState(false);
+  const [busy, setBusy] = React.useState(null); // "change" | "update" while one runs
 
   React.useEffect(() => {
     let live = true;
@@ -38,7 +39,7 @@ const TemplatePicker = ({ cardId, loadTemplates, onChange }) => {
         setCurrent(id);
         setChosen(id);
       } catch (err) {
-        console.error("TemplatePicker load error:", err);
+        console.error("TemplateTab load error:", err);
         if (live) setTemplates([]);
       }
     })();
@@ -48,58 +49,92 @@ const TemplatePicker = ({ cardId, loadTemplates, onChange }) => {
 
   if (templates === null) return null;
 
-  const known = templates.some((t) => t.id === current);
+  const currentTemplate = templates.find((t) => t.id === current);
   // Hidden templates (an addon's internals) are left out, unless it's this card's.
   const shown = templates
     .filter((t) => !t.isHidden || t.id === current)
     .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""));
   const picked = templates.find((t) => t.id === chosen);
 
-  const change = async () => {
-    if (!picked || saving) return;
-    setSaving(true);
+  const run = async (kind, work, done, failed) => {
+    if (busy) return;
+    setBusy(kind);
     try {
-      await onChange(picked);
-      setCurrent(picked.id);
-      toaster.create({ description: `This card now uses the template "${picked.name}".`, type: "success", duration: 4000 });
+      await work();
+      toaster.create({ description: done, type: "success", duration: 4000 });
     } catch (err) {
-      console.error("change template error:", err);
-      toaster.create({ description: "Failed to change the template.", type: "error", duration: 4000 });
+      console.error(`template ${kind} error:`, err);
+      toaster.create({ description: failed, type: "error", duration: 4000 });
     } finally {
-      setSaving(false);
+      setBusy(null);
     }
   };
 
+  const change = () => picked && run("change", async () => {
+    await onChange(picked);
+    setCurrent(picked.id);
+  }, `This card now uses the template "${picked.name}".`, "Failed to change the template.");
+
+  const update = () => currentTemplate && run("update", () => onUpdate(currentTemplate),
+    "Card updated from its template.", "Failed to update from the template.");
+
   return (
-    <Box mx="4px" mt="4px" mb="8px" p="12px" borderWidth="1px" borderColor="rgb(70,70,70)" borderRadius="md">
-      <Text fontSize="sm" fontWeight="medium" color="gray.200" mb="6px">Template</Text>
-      <Text fontSize="xs" color="gray.400" mb="8px">
-        {current && !known
-          ? "This card's template isn't in this game. Pick the one it should use."
-          : "The template this card is made from. Another one gives the card its page and default token; the card's values stay."}
-      </Text>
-      <HStack gap="8px">
-        <NativeSelect.Root size="sm" flex="1">
-          <NativeSelect.Field aria-label="Template" value={chosen} onChange={(e) => setChosen(e.target.value)}>
-            {(!current || !known) && <option value={current}>{current ? "(not found)" : "(none)"}</option>}
-            {shown.map((t) => (
-              <option key={t.id} value={t.id}>{t.name}{t.key ? ` (${t.key})` : ""}</option>
-            ))}
-          </NativeSelect.Field>
-          <NativeSelect.Indicator />
-        </NativeSelect.Root>
-        <Button size="sm" variant="outline" disabled={!picked || chosen === current} loading={saving} onClick={change}>
-          Use this template
-        </Button>
-      </HStack>
-    </Box>
+    <SettingsColumn>
+      <SettingsGroup title="Template">
+        {current && !currentTemplate && (
+          <SettingsNotice status="warning" title="Template not found">
+            This card's template isn't in this game. Pick the one it should use.
+          </SettingsNotice>
+        )}
+        <SettingCard
+          id="template"
+          label="Template"
+          help="The template this card is made from. It's found again by its key when the card is moved to another game."
+        >
+          <HStack gap="8px" width="100%">
+            <NativeSelect.Root size="sm" flex="1">
+              <NativeSelect.Field value={chosen} onChange={(e) => setChosen(e.target.value)}>
+                {(!current || !currentTemplate) && <option value={current}>{current ? "(not found)" : "(none)"}</option>}
+                {shown.map((t) => (
+                  <option key={t.id} value={t.id}>{t.name}{t.key ? ` (${t.key})` : ""}</option>
+                ))}
+              </NativeSelect.Field>
+              <NativeSelect.Indicator />
+            </NativeSelect.Root>
+            <Button size="sm" variant="outline" disabled={!picked || chosen === current || !!busy} loading={busy === "change"} onClick={change}>
+              Use this template
+            </Button>
+          </HStack>
+          <Field.HelperText fontSize="xs">
+            Switches the card to another template: it gets that template's page, scripts and default token. The
+            card's own values (its properties) stay.
+          </Field.HelperText>
+        </SettingCard>
+        <SettingCard
+          id="template_update"
+          label="Update from template"
+          help="Copies the card's current template onto it again."
+        >
+          <Button size="sm" variant="outline" alignSelf="flex-start" disabled={!currentTemplate || !!busy} loading={busy === "update"} onClick={update}>
+            <HStack gap="6px">
+              <Icon as={FaSyncAlt} />
+              <span>Update from template</span>
+            </HStack>
+          </Button>
+          <Field.HelperText fontSize="xs">
+            {currentTemplate
+              ? `Copies "${currentTemplate.name}" onto this card again (its page, scripts and default token), e.g. after the template was edited. The card's own values stay.`
+              : "This card has no template in this game to update from."}
+          </Field.HelperText>
+        </SettingCard>
+      </SettingsGroup>
+    </SettingsColumn>
   );
 };
 
 export const CardSettingsPanel = ({ cardId }) => {
   const [dto, setDto] = React.useState(undefined);
   const { canEditGame } = usePermissions();
-  const [updatingFromTemplate, setUpdatingFromTemplate] = React.useState(false);
 
   const generalSettings = [
     {
@@ -253,42 +288,12 @@ export const CardSettingsPanel = ({ cardId }) => {
     await applyTemplate(template);
   };
 
-  const handleUpdateFromTemplate = async () => {
-    if (!dto || updatingFromTemplate) return;
-    setUpdatingFromTemplate(true);
-    try {
-      // Find this card's template_id property
-      const cardProps = await WebHelper.getAsync(
-        `properties/QueryProperties?parentIds=${dto.id}&names=template_id`
-      );
-      const templateId = cardProps?.find((p) => p.name === "template_id")?.value;
-      if (!templateId) {
-        toaster.create({ description: "This card has no template assigned.", type: "warning", duration: 4000 });
-        return;
-      }
-
-      const template = (await loadTemplates()).find((t) => t.id === templateId);
-      if (!template) {
-        toaster.create({ description: "Template not found.", type: "error", duration: 4000 });
-        return;
-      }
-
-      await applyTemplate(template);
-
-      toaster.create({ description: "Card updated from template.", type: "success", duration: 4000 });
-    } catch (err) {
-      console.error("handleUpdateFromTemplate error:", err);
-      toaster.create({ description: "Failed to update from template.", type: "error", duration: 4000 });
-    } finally {
-      setUpdatingFromTemplate(false);
-    }
-  };
-
   return (
     <BasePanel>
       <SettingsTabsRoot defaultValue={"settings"} marginTop={3} size="sm" variant="enclosed">
         <SettingsTabsList>
           <Tabs.Trigger value="settings">General</Tabs.Trigger>
+          <Tabs.Trigger value="template">Template</Tabs.Trigger>
           <Tabs.Trigger value="token">Token</Tabs.Trigger>
           <Tabs.Trigger value="perms">Permissions</Tabs.Trigger>
           <Tabs.Trigger value="props">Properties</Tabs.Trigger>
@@ -300,11 +305,14 @@ export const CardSettingsPanel = ({ cardId }) => {
             editableKeyLabelDict={generalSettings}
             onSave={sendSettingsUpdate}
           />
-          <TemplatePicker
+        </SettingsTabContent>
+        <SettingsTabContent value="template">
+          <TemplateTab
             key={dto.id}
             cardId={dto.id}
             loadTemplates={loadTemplates}
             onChange={handleChangeTemplate}
+            onUpdate={applyTemplate}
           />
         </SettingsTabContent>
         <SettingsTabContent value="token">
@@ -314,18 +322,6 @@ export const CardSettingsPanel = ({ cardId }) => {
             entityName={"CardModel"}
             editableKeyLabelDict={tokenEditables}
           />
-          <Box mx="4px" mt="4px" mb="8px" p="12px" borderWidth="1px" borderColor="rgb(70,70,70)" borderRadius="md">
-            <Text fontSize="sm" fontWeight="medium" color="gray.200" mb="6px">Update from template</Text>
-            <Text fontSize="xs" color="gray.400" mb="8px">
-              Pulls main resource, additional resources, and default token from this card's assigned template.
-            </Text>
-            <Button size="sm" variant="outline" loading={updatingFromTemplate} onClick={handleUpdateFromTemplate}>
-              <HStack gap="6px">
-                <Icon as={FaArrowUp} />
-                <span>Update from template</span>
-              </HStack>
-            </Button>
-          </Box>
         </SettingsTabContent>
         <SettingsTabContent value="perms">
           <SecuritySettingsPanel dto={dto} type="CardModel" />
