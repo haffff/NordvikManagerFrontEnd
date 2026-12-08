@@ -45,7 +45,8 @@ export const LayoutAutoSaveManager = ({ state, battlemapsRef }) => {
     if (!enabled) return;
     const clone = LayoutHelper.GetCloneForSavingSafe(
       state?.ref?.current?.rootPanel,
-      battlemapsRef
+      battlemapsRef,
+      state?.ref?.current?.floatingPanels
     );
     if (clone) LayoutPersistence.save(cfg.gameId, cfg.playerId, clone);
   }, [enabled, cfg, state, battlemapsRef]);
