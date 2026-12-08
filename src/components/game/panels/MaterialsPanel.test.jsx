@@ -46,14 +46,18 @@ vi.mock('../../../ClientMediator', () => ({
 }));
 vi.mock('../../../helpers/ProgressToastManager', () => ({ default: {} }));
 vi.mock('../../../helpers/transport', () => ({
-  ActiveWebHelper: { getAsync: vi.fn(async () => []), get: vi.fn(), getResourceString: (id) => `/api/Materials/Resource?id=${id}` },
+  ActiveWebHelper: { getAsync: vi.fn(async () => []), postAsync: vi.fn(), get: vi.fn(), getResourceString: (id) => `/api/Materials/Resource?id=${id}` },
   ActiveTransportManager: { Send: vi.fn(), Subscribe: vi.fn(), Unsubscribe: vi.fn() },
 }));
 
 const tokenEditing = vi.hoisted(() => ({ editTokenResource: vi.fn() }));
 vi.mock('../tokenEditing', async (importOriginal) => ({ ...(await importOriginal()), editTokenResource: tokenEditing.editTokenResource }));
 
+vi.mock('../../ui/toaster', () => ({ toaster: { create: vi.fn() } }));
+
 import { MaterialsPanel } from './MaterialsPanel';
+import { ActiveWebHelper as WebHelper } from '../../../helpers/transport';
+import { toaster } from '../../ui/toaster';
 import { fireEvent, within } from '@testing-library/react';
 
 const LINK = 'Link local file or folder…';
@@ -137,5 +141,98 @@ describe('MaterialsPanel token files', () => {
     renderWithProviders(<MaterialsPanel state={{}} />);
     await waitFor(() => expect(screen.queryAllByText(/Upload files/).length).toBeGreaterThan(0));
     expect(screen.queryByRole('button', { name: 'Edit in token editor' })).toBeNull();
+  });
+});
+
+describe('MaterialsPanel linking several files', () => {
+  const file = (dir, name) => ({ name, fullPath: `${dir}/${name}`, isDirectory: false });
+  const FOLDERS = {
+    root: [{ name: 'Music', fullPath: 'C:/Music', isDirectory: true }, file('C:', 'a.mp3'), file('C:', 'b.mp3'), file('C:', 'c.mp3')],
+    'C:/Music': [file('C:/Music', 'd.mp3')],
+  };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    perms.canEditGame = true;
+    perms.isLocalAdmin = true;
+    view.bodies = false;
+    WebHelper.getAsync.mockImplementation(async (url) => {
+      if (!url.startsWith('Materials/BrowseLocalDirectory')) return [];
+      const path = new URLSearchParams(url.split('?')[1] ?? '').get('path');
+      return FOLDERS[path ?? 'root'];
+    });
+    WebHelper.postAsync.mockResolvedValue({ status: 200, body: { id: 'new' } });
+  });
+
+  const openDialog = async () => {
+    renderWithProviders(<MaterialsPanel state={{}} />);
+    fireEvent.click((await screen.findAllByText(LINK))[0]);
+    await screen.findByText('a.mp3');
+  };
+  const tick = async (name) => fireEvent.click(await screen.findByRole('checkbox', { name }));
+  const linkButton = (n) => screen.findByRole('button', { name: `Link selected (${n})` });
+  const linkedPaths = () => WebHelper.postAsync.mock.calls.map(([, body]) => body.LocalPath);
+
+  it('links only the ticked files, then closes', async () => {
+    await openDialog();
+    await tick('Select a.mp3');
+    await tick('Select c.mp3');
+    fireEvent.click(await linkButton(2));
+
+    await waitFor(() => expect(screen.queryByText('Link local files or folders')).toBeNull());
+    expect(linkedPaths()).toEqual(['C:/a.mp3', 'C:/c.mp3']);
+    expect(WebHelper.postAsync.mock.calls[0][0]).toBe('Materials/LinkResource');
+  });
+
+  it('keeps files ticked while browsing another folder', async () => {
+    await openDialog();
+    await tick('Select b.mp3');
+    fireEvent.click(screen.getByText('Music'));
+    await tick('Select d.mp3');
+    fireEvent.click(await linkButton(2));
+
+    await waitFor(() => expect(linkedPaths()).toEqual(['C:/b.mp3', 'C:/Music/d.mp3']));
+  });
+
+  it('ticks and unticks every file of the folder', async () => {
+    await openDialog();
+    await tick('Select all files here');
+    await linkButton(3);
+    await tick('Select all files here');
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Link selected/ })).toBeNull());
+  });
+
+  it('stays open with the failed files ticked, and says which failed', async () => {
+    WebHelper.postAsync.mockImplementation(async (_url, body) =>
+      body.Name === 'a.mp3' ? { status: 500, body: { error: 'Gone' } } : { status: 200, body: {} });
+    await openDialog();
+    await tick('Select a.mp3');
+    await tick('Select b.mp3');
+    fireEvent.click(await linkButton(2));
+
+    await linkButton(1);
+    expect(linkedPaths()).toEqual(['C:/a.mp3', 'C:/b.mp3']);
+    expect(toaster.create).toHaveBeenCalledWith(expect.objectContaining({ title: 'Failed to link 1 of 2 files', description: 'a.mp3: Gone' }));
+  });
+
+  it('stops after the current file when the dialog is closed', async () => {
+    let finish;
+    WebHelper.postAsync.mockImplementation(() => new Promise((resolve) => { finish = () => resolve({ status: 200, body: {} }); }));
+    await openDialog();
+    await tick('Select a.mp3');
+    await tick('Select b.mp3');
+    fireEvent.click(await linkButton(2));
+    await waitFor(() => expect(WebHelper.postAsync).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Close' }).at(-1));
+    await waitFor(() => expect(screen.queryByText('Link local files or folders')).toBeNull());
+    finish();
+    await new Promise((r) => setTimeout(r, 50));
+
+    expect(linkedPaths()).toEqual(['C:/a.mp3']);
+  });
+
+  it('still links a single file with its own button', async () => {
+    await openDialog();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Link' })[0]);
+    await waitFor(() => expect(linkedPaths()).toEqual(['C:/a.mp3']));
   });
 });

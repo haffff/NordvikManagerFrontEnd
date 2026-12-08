@@ -26,6 +26,7 @@ import DListItemsButtonContainer from "./base/List/DListItemsButtonContainer";
 import DListItemButton from "./base/List/ListItemDetails/DListItemButton";
 import CollectionSyncer from "./base/CollectionSyncer";
 import DTreeViewOnly from "./treeList/DTreeViewOnly";
+import { DRAG_TYPE } from "./tree/TreeView";
 import { toaster } from "../ui/toaster";
 import uploadMaterials from "../../helpers/uploadMaterials";
 import themeColors from "../../helpers/themeColors";
@@ -54,6 +55,20 @@ const getIconByMimeType = (mimeType) => {
 // for one), which the code using them accepts too.
 const inOrder = (materials, values) =>
   values.map((v) => materials.find((x) => x.id === v) ?? materials.find((x) => x.key && x.key === v)).filter(Boolean);
+
+// Dragging rows of a folder tree (DTreeList writes what they are to sessionStorage).
+const isTreeDrag = (e) => Array.from(e.dataTransfer?.types ?? []).includes(DRAG_TYPE);
+
+// The ids of the materials being dragged; empty for anything else (cards, folders…).
+const readTreeDrag = () => {
+  try {
+    const drag = JSON.parse(sessionStorage.getItem("draggable"));
+    if (drag?.entityType !== "ResourceModel") return [];
+    return drag.ids ?? [drag.id];
+  } catch {
+    return [];
+  }
+};
 
 // ─── SelectedChip — one chosen material ───────────────────────────────────────
 
@@ -95,8 +110,9 @@ const DropZone = React.memo(({ uploading, additionalFilter, onFilesDropped, onFi
 
   const handleDrop = (e) => {
     e.preventDefault();
-    e.stopPropagation();   // ← Bug 1 fix: prevent bubbling to outer Box handler
     setIsDragOver(false);
+    if (isTreeDrag(e)) return; // materials from a tree: the chooser's own handler adds them
+    e.stopPropagation();   // ← Bug 1 fix: prevent bubbling to outer Box handler
     const files = [...e.dataTransfer.items]
       .filter((item) => item.kind === "file")
       .map((item) => item.getAsFile())
@@ -137,7 +153,7 @@ const DropZone = React.memo(({ uploading, additionalFilter, onFilesDropped, onFi
           ? <><Spinner size="xs" color="blue.300" /><Text fontSize="xs" color="gray.400">Uploading…</Text></>
           : <><Icon as={FaUpload} color={isDragOver ? "blue.300" : "gray.500"} />
               <Text fontSize="xs" color={isDragOver ? "blue.300" : "gray.500"}>
-                Drop files or click to upload
+                Drop files or materials here, or click to upload
               </Text></>
         }
       </Flex>
@@ -260,43 +276,59 @@ export const MaterialChooser = ({
 
   // ── drag-from-tree-list drop ──────────────────────────────────────────────
 
+  const [isDragOver, setIsDragOver] = React.useState(false);
+
+  // Only for a drag that would add something: materials dragged from a tree.
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    if (!isDisabled && isTreeDrag(e) && readTreeDrag().length) setIsDragOver(true);
+  };
+  const handleDragLeave = (e) => {
+    if (!e.currentTarget.contains(e.relatedTarget)) setIsDragOver(false);
+  };
+
+  const addDragged = React.useCallback((ids) => {
+    const dragged = ids.map((id) => materialsRef.current?.find((x) => x.id === id)).filter(Boolean);
+    const allowed = dragged.filter((x) => !additionalFilter || additionalFilter(x));
+    const rejected = dragged.length - allowed.length;
+    if (rejected > 0) {
+      toaster.create({
+        title: "Invalid file type",
+        description: `${rejected} file${rejected > 1 ? "s" : ""} skipped — type not allowed.`,
+        type: "error",
+        duration: 5000,
+      });
+    }
+    if (!allowed.length) return;
+
+    if (!multipleSelection) {
+      commitSelection([allowed[0]]);
+      return;
+    }
+    const added = allowed.filter((x) => !selectedRef.current.some((s) => s.id === x.id));
+    if (added.length) commitSelection([...selectedRef.current, ...added]);
+  }, [additionalFilter, multipleSelection, commitSelection]);
+
+  // Anywhere on the chooser, the upload box included (its own handler only takes files).
   const handleDrop = React.useCallback((e) => {
     e.preventDefault();
-    if (!e.dataTransfer.items) return;
-    const items = [...e.dataTransfer.items];
+    setIsDragOver(false);
+    if (isDisabled) return;
 
-    // A tree-drag carries one shared payload in sessionStorage, not one per
-    // DataTransferItem — but a drop can report more than one 'string'-kind item
-    // for the same drag (the tree's own drag data among
-    // others). Handling it once per matching item re-added the same material
-    // multiple times in multi-select mode (see HandleDrop.js for the battlemap
-    // counterpart of this bug). Handle it exactly once here.
-    if (items.some((item) => item.kind === "string")) {
-      const raw = sessionStorage.getItem("draggable");
+    if (isTreeDrag(e)) {
+      // One payload for the whole drag, whatever number of items the drop reports.
+      const ids = readTreeDrag();
       sessionStorage.removeItem("draggable");
-      try {
-        const dragObj = raw ? JSON.parse(raw) : null;
-        if (dragObj?.entityType === "ResourceModel") {
-          const mat = materialsRef.current?.find((x) => x.id === dragObj.id);
-          if (mat) {
-            if (multipleSelection) {
-              if (!selectedRef.current.find((x) => x.id === mat.id)) {
-                commitSelection([...selectedRef.current, mat]);
-              }
-            } else {
-              commitSelection([mat]);
-            }
-          }
-        }
-      } catch { /* ignore */ }
+      addDragged(ids);
+      return;
     }
 
-    items.forEach((item) => {
-      if (item.kind === "file") {
-        handleFilesDropped([item.getAsFile()].filter(Boolean));
-      }
-    });
-  }, [multipleSelection, commitSelection, handleFilesDropped]);
+    handleFilesDropped([...(e.dataTransfer.items ?? [])]
+      .filter((item) => item.kind === "file")
+      .map((item) => item.getAsFile())
+      .filter(Boolean));
+  }, [isDisabled, addDragged, handleFilesDropped]);
+
   // ── immediate tree-item toggle (replaces the old Add/Select button) ───────
 
   const handleTreeItemClick = React.useCallback((treeItem) => {
@@ -320,7 +352,17 @@ export const MaterialChooser = ({
 
   // ── render ────────────────────────────────────────────────────────────────
   return (
-    <Box onDrop={handleDrop} onDragOver={(e) => e.preventDefault()} width="100%">
+    <Box
+      data-testid="material-chooser"
+      onDrop={handleDrop}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      width="100%"
+      borderRadius="md"
+      outline={isDragOver ? "2px dashed" : undefined}
+      outlineColor={isDragOver ? themeColors.accent : undefined}
+      bg={isDragOver ? BG_DROP_HOV : undefined}
+    >
       {/* Keep materials in sync with WS resource events */}
       <CollectionSyncer
         collection={materials ?? []}

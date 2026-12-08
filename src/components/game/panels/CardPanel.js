@@ -5,7 +5,7 @@ import { BasePanel } from "../../uiComponents/base/BasePanel";
 import { ActiveWebHelper as WebHelper } from "../../../helpers/transport";
 import { ActiveTransportManager as WebSocketManagerInstance } from "../../../helpers/transport";
 import ClientMediator from "../../../ClientMediator";
-import { sandboxBridgeScript, withCardCsp } from "./cardSandbox";
+import { sandboxBridgeScript, withCardCsp, withLightScheme } from "./cardSandbox";
 import { loadSandboxOrigins, cardOrigins } from "../../../helpers/sandboxOrigins";
 import { recordBlocked } from "../../../helpers/addonNetworkLog";
 import CardAPIFactory, { ALLOWED_WS_RECEIVE_PREFIXES } from "../../../CardAPI";
@@ -189,7 +189,11 @@ function mountBridge(iframe, html, nonce, cardApi, cardId, additionalArguments, 
       if (typeof directive !== "string" || !BLOCKED_DIRECTIVES.has(directive)) return;
       if (blockedReports >= MAX_BLOCKED_PER_CARD) return;
       blockedReports += 1;
-      recordBlocked({ source: "card", addon: addonKey ?? null, cardId, card: cardName ?? null, directive, origin });
+      // New to this session: also to the game's event log (the server checks it and logs
+      // it once), so the GM sees what happened on players' screens and in popouts.
+      if (recordBlocked({ source: "card", addon: addonKey ?? null, cardId, card: cardName ?? null, directive, origin })) {
+        WebSocketManagerInstance.Send({ command: "sandbox_blocked", data: { cardId, origin, directive } });
+      }
       return;
     }
 
@@ -571,7 +575,7 @@ export const CardPanel = ({ id, name, data }) => {
       // hosts when the addon says where it connects (cardOrigins).
       const origins = cardOrigins(await loadSandboxOrigins(), response);
       if (cancelled) { cardApi.destroy(); return; }
-      iframeHtml = withCardCsp(iframeHtml, origins);
+      iframeHtml = withCardCsp(withLightScheme(iframeHtml), origins);
 
       const iframe = iframeRef.current;
       // 6. Mount the bridge BEFORE setting src so the message listener is
@@ -650,7 +654,10 @@ export const CardPanel = ({ id, name, data }) => {
           width: "100%",
           height: "100%",
           border: "none",
-          background: "transparent",
+          // Light whatever the browser's or the app's mode: the card's prefers-color-scheme
+          // follows this. White shows behind a card that sets no background of its own.
+          colorScheme: "only light",
+          background: "#fff",
         }}
       />
     </BasePanel>

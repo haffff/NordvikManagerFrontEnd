@@ -21,7 +21,7 @@ export const PANEL_HELP = Object.freeze({
   MaterialsPanel: { text: 'Pictures, sounds and other files of the game.', docUrl: guide('materials') },
   PlayersPanel: { text: 'Everyone in the game, and who is online.', docUrl: guide('players-and-settings#the-players-window') },
   AdminPlayersPanel: { text: 'Players\' settings, and kicking a player.', docUrl: guide('players-and-settings#managing-players-gm') },
-  PlayerSettingsPanel: { text: 'Name, avatar and colour; volumes and cache for this browser.', docUrl: guide('players-and-settings#your-player-settings') },
+  PlayerSettingsPanel: { text: 'Name, avatar and colour; volumes and cache for this browser; connecting your own AI app.', docUrl: guide('players-and-settings#your-player-settings') },
   LayoutsManagerPanel: { text: 'The game\'s layouts: default, shared, forced.', docUrl: guide('layouts#the-games-layouts-gm') },
   LayoutSettingsPanel: { text: 'This layout\'s name, and whether it\'s the default.', docUrl: guide('layouts') },
   PlaylistsPanel: { text: 'Music and ambience for everyone.', docUrl: guide('sound#playlists') },

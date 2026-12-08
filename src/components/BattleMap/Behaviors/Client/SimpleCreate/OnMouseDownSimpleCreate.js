@@ -1,9 +1,31 @@
 import { fabric } from "fabric";
+import ClientMediator from "../../../../../ClientMediator";
 import { sizingKind } from "./sizing";
+import { addPolygonPoint, polygonInProgress } from "./polygonCreate";
+import { finishTextEditing, textInProgress } from "./textCreate";
 
 export class OnMouseDownSimpleCreateClientBehavior {
   Handle(opt, canvas, map, battleMapId) {
     if (canvas.simpleCreateMode && canvas.simpleCreateElement) {
+      // Typing a text: a click anywhere ends it (and saves it); it doesn't start another.
+      if (textInProgress(canvas)) {
+        finishTextEditing(canvas);
+        return;
+      }
+      // A right-click leaves the tool.
+      if (opt?.e?.button === 2) {
+        ClientMediator.sendCommand("BattleMap", "SetSimpleCreateMode", { contextId: battleMapId, enabled: false });
+        return;
+      }
+      // A polygon takes a corner per click; once started, every click is a corner.
+      if (sizingKind(canvas.withSizing) === "points") {
+        if (opt?.target?.selectable && !polygonInProgress(canvas)) return;
+        addPolygonPoint(canvas, canvas.getPointerWithAlign(opt));
+        return;
+      }
+      // Pressed on a drawing you may move (see grabbable.js): fabric moves it, nothing is drawn.
+      if (opt?.target?.selectable) return;
+
       // Prevent duplicate previews if enlivenObjects callback hasn't fired yet
       if (canvas.previewObject || canvas.previewSpawning) return;
       canvas.previewSpawning = true;

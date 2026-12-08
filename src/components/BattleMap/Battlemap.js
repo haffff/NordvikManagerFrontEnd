@@ -21,6 +21,7 @@ import createLoadCanvas from './Handlers/LoadCanvas';
 import createHandleDrop from './Handlers/HandleDrop';
 import { useCanvasFitsPanel } from './Hooks/useCanvasFitsPanel';
 import { useLayerView } from './Hooks/useLayerView';
+import { fitMapView, isView } from './Helpers/fitMapView';
 import { installTouchGestures, openContextMenuAt } from './Helpers/touchGestures';
 import BasePanel from "../uiComponents/base/BasePanel";
 import { _entityPermissionSetter } from "../../contexts/PermissionsContext";
@@ -47,6 +48,11 @@ const BattlemapComponent = ({ withID, keyboardEventsManagerRef }) => {
 
   // battlemap object is used for contexts, in short you can have many contexts and open separate panel with it. albo keyboard have to process it
   const battleMapObjectRef = React.useRef({});
+
+  // A map that opens shows whole (Helpers/fitMapView.js), and keeps doing so as the panel
+  // gets its size, until the user moves the view.
+  const needsFitRef = React.useRef(true);
+  const fittedViewRef = React.useRef(null);
 
   //this map is for loading data
   let map = mapRef.current;
@@ -137,6 +143,8 @@ const BattlemapComponent = ({ withID, keyboardEventsManagerRef }) => {
       console.error(`ApplyMapChange: map/get returned nothing for mapId="${mapId}"`);
       return `Map not found: ${mapId}`;
     }
+    // Another map than the one shown: not a reload of the same one (a reconnect).
+    if (mapRef.current?.id !== respMap.id) needsFitRef.current = true;
     mapRef.current = respMap;
 
     // Load map entity permissions for the current player
@@ -176,6 +184,10 @@ const BattlemapComponent = ({ withID, keyboardEventsManagerRef }) => {
     //todo find name of battlemap
     if (editor && editor.canvas) {
       await LoadCanvas();
+      if (needsFitRef.current) {
+        fittedViewRef.current = fitMapView(editor.canvas, respMap);
+        needsFitRef.current = !fittedViewRef.current;
+      }
     }
   };
 
@@ -239,6 +251,15 @@ const BattlemapComponent = ({ withID, keyboardEventsManagerRef }) => {
   }, [panel]);
 
   useCanvasFitsPanel(editor?.canvas, panelWidth, panelHeight, !!battleMapModel, battleMapContainerRef);
+
+  // After the canvas took the panel's size.
+  React.useEffect(() => {
+    const canvas = editor?.canvas;
+    if (!canvas || !battleMapModel || !mapRef.current) return;
+    if (!needsFitRef.current && !isView(canvas, fittedViewRef.current)) return;
+    fittedViewRef.current = fitMapView(canvas, mapRef.current);
+    needsFitRef.current = !fittedViewRef.current;
+  }, [editor?.canvas, battleMapModel, panelWidth, panelHeight]);
 
   // Touch: two fingers zoom and pan, and a finger held still opens the map's menu, as a
   // right click does.

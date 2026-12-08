@@ -1,4 +1,4 @@
-import { ActiveTransportManager as WebSocketManagerInstance } from "../../../../helpers/transport";
+import { sendAdd } from "../../Helpers/mapUndo";
 import ClientMediator from "../../../../ClientMediator";
 import { ActiveWebHelper as WebHelper } from "../../../../helpers/transport";
 import UtilityHelper from "../../../../helpers/UtilityHelper";
@@ -96,18 +96,15 @@ export const tokenCreation = {
       }
 
       const object = JSON.parse(resp.body.object);
-      WebSocketManagerInstance.Send({
-        command: "element_add",
-        data: {
-          object: resp.body.object,
-          layer: object.layer,
-          mapId: map.id,
-          withSelection: true,
-          properties: [
-            { name: "tokenSize", value: String(resp.body.size) },
-            { name: "isToken", value: "true" },
-          ],
-        },
+      sendAdd({
+        object: resp.body.object,
+        layer: object.layer,
+        mapId: map.id,
+        withSelection: true,
+        properties: [
+          { name: "tokenSize", value: String(resp.body.size) },
+          { name: "isToken", value: "true" },
+        ],
       });
     },
   },

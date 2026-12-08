@@ -104,6 +104,13 @@ export const useGameEventHandlers = ({ state, gameState, CreateLayoutElement }) 
           setPlayers(players);
         }
         break;
+      // A GM added an AI player: in the game's list, never connected (it has no browser).
+      case "agent_player_add":
+        if (resp.data?.id && !players.find((x) => x.id === resp.data.id)) {
+          players = [...players, resp.data];
+          setPlayers(players);
+        }
+        break;
       case "player_leave":
         connectedPlayers = connectedPlayers.filter((x) => x.id !== resp.data.id);
         setConnectedPlayers(connectedPlayers);

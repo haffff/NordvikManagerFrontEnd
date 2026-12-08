@@ -124,7 +124,8 @@ export const LayoutsMenu = ({ state, battlemapsRef, canSave = true }) => {
           let rootPanel = state.ref.current.rootPanel;
           let clone = LayoutHelper.GetCloneForSaving(
             rootPanel,
-            battlemapsRef
+            battlemapsRef,
+            state.ref.current.floatingPanels
           );
           let newObj = {
             name: data.name,

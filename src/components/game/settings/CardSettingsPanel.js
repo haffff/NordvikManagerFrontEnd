@@ -1,5 +1,6 @@
 import * as React from "react";
-import { Tabs, Box, Button, HStack, Icon, Text } from "@chakra-ui/react";
+import { Tabs, Button, Field, HStack, Icon, NativeSelect } from "@chakra-ui/react";
+import { SettingCard, SettingsColumn, SettingsGroup, SettingsNotice, SettingsTabContent, SettingsTabsList, SettingsTabsRoot } from "./SettingsLayout";
 import * as Dockable from "@hlorenzi/react-dockable";
 import { ActiveTransportManager as WebSocketManagerInstance } from "../../../helpers/transport";
 import Subscribable from "../../uiComponents/base/Subscribable";
@@ -9,15 +10,131 @@ import { BasePanel } from "../../uiComponents/base/BasePanel";
 import { SettingsPanelWithPropertySettings } from "./SettingsPanelWithPropertySettings";
 import { ActiveWebHelper as WebHelper } from "../../../helpers/transport";
 import { toaster } from "../../ui/toaster";
-import { FaArrowUp } from "@react-icons/all-files/fa/FaArrowUp";
+import { FaSyncAlt } from "@react-icons/all-files/fa/FaSyncAlt";
 import ClientMediator from "../../../ClientMediator";
 import { tokenEditAction } from "../tokenEditing";
 import { usePermissions } from "../../../contexts/PermissionsContext";
 
+// The card's Template tab: which template it's made from ("template_id"), switching it to
+// another (e.g. a card imported from another game whose template wasn't found, or one made
+// from an addon's internal template), and copying its template again after that was edited.
+// Both act at once: there's nothing to Save here.
+const TemplateTab = ({ cardId, loadTemplates, onChange, onUpdate }) => {
+  const [templates, setTemplates] = React.useState(null);
+  const [current, setCurrent] = React.useState("");
+  const [chosen, setChosen] = React.useState("");
+  const [busy, setBusy] = React.useState(null); // "change" | "update" while one runs
+
+  React.useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        const [all, props] = await Promise.all([
+          loadTemplates(),
+          WebHelper.getAsync(`properties/QueryProperties?parentIds=${cardId}&names=template_id`),
+        ]);
+        if (!live) return;
+        const id = props?.find((p) => p.name === "template_id")?.value ?? "";
+        setTemplates(all);
+        setCurrent(id);
+        setChosen(id);
+      } catch (err) {
+        console.error("TemplateTab load error:", err);
+        if (live) setTemplates([]);
+      }
+    })();
+    return () => { live = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardId]);
+
+  if (templates === null) return null;
+
+  const currentTemplate = templates.find((t) => t.id === current);
+  // Hidden templates (an addon's internals) are left out, unless it's this card's.
+  const shown = templates
+    .filter((t) => !t.isHidden || t.id === current)
+    .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""));
+  const picked = templates.find((t) => t.id === chosen);
+
+  const run = async (kind, work, done, failed) => {
+    if (busy) return;
+    setBusy(kind);
+    try {
+      await work();
+      toaster.create({ description: done, type: "success", duration: 4000 });
+    } catch (err) {
+      console.error(`template ${kind} error:`, err);
+      toaster.create({ description: failed, type: "error", duration: 4000 });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const change = () => picked && run("change", async () => {
+    await onChange(picked);
+    setCurrent(picked.id);
+  }, `This card now uses the template "${picked.name}".`, "Failed to change the template.");
+
+  const update = () => currentTemplate && run("update", () => onUpdate(currentTemplate),
+    "Card updated from its template.", "Failed to update from the template.");
+
+  return (
+    <SettingsColumn>
+      <SettingsGroup title="Template">
+        {current && !currentTemplate && (
+          <SettingsNotice status="warning" title="Template not found">
+            This card's template isn't in this game. Pick the one it should use.
+          </SettingsNotice>
+        )}
+        <SettingCard
+          id="template"
+          label="Template"
+          help="The template this card is made from. It's found again by its key when the card is moved to another game."
+        >
+          <HStack gap="8px" width="100%">
+            <NativeSelect.Root size="sm" flex="1">
+              <NativeSelect.Field value={chosen} onChange={(e) => setChosen(e.target.value)}>
+                {(!current || !currentTemplate) && <option value={current}>{current ? "(not found)" : "(none)"}</option>}
+                {shown.map((t) => (
+                  <option key={t.id} value={t.id}>{t.name}{t.key ? ` (${t.key})` : ""}</option>
+                ))}
+              </NativeSelect.Field>
+              <NativeSelect.Indicator />
+            </NativeSelect.Root>
+            <Button size="sm" variant="outline" disabled={!picked || chosen === current || !!busy} loading={busy === "change"} onClick={change}>
+              Use this template
+            </Button>
+          </HStack>
+          <Field.HelperText fontSize="xs">
+            Switches the card to another template: it gets that template's page, scripts and default token. The
+            card's own values (its properties) stay.
+          </Field.HelperText>
+        </SettingCard>
+        <SettingCard
+          id="template_update"
+          label="Update from template"
+          help="Copies the card's current template onto it again."
+        >
+          <Button size="sm" variant="outline" alignSelf="flex-start" disabled={!currentTemplate || !!busy} loading={busy === "update"} onClick={update}>
+            <HStack gap="6px">
+              <Icon as={FaSyncAlt} />
+              <span>Update from template</span>
+            </HStack>
+          </Button>
+          <Field.HelperText fontSize="xs">
+            {currentTemplate
+              ? `Copies "${currentTemplate.name}" onto this card again (its page, scripts and default token), e.g. after the template was edited. The card's own values stay.`
+              : "This card has no template in this game to update from."}
+          </Field.HelperText>
+        </SettingCard>
+      </SettingsGroup>
+    </SettingsColumn>
+  );
+};
+
 export const CardSettingsPanel = ({ cardId }) => {
   const [dto, setDto] = React.useState(undefined);
   const { canEditGame } = usePermissions();
-  const [updatingFromTemplate, setUpdatingFromTemplate] = React.useState(false);
 
   const generalSettings = [
     {
@@ -118,113 +235,101 @@ export const CardSettingsPanel = ({ cardId }) => {
     });
   };
 
-  const handleUpdateFromTemplate = async () => {
-    if (!dto || updatingFromTemplate) return;
-    setUpdatingFromTemplate(true);
-    try {
-      // Find this card's template_id property
-      const cardProps = await WebHelper.getAsync(
-        `properties/QueryProperties?parentIds=${dto.id}&names=template_id`
-      );
-      const templateId = cardProps?.find((p) => p.name === "template_id")?.value;
-      if (!templateId) {
-        toaster.create({ description: "This card has no template assigned.", type: "warning", duration: 4000 });
-        return;
+  const loadTemplates = async () => {
+    const gameId = await ClientMediator.sendCommandAsync("Game", "GetGameId");
+    return (await WebHelper.getAsync(`materials/GetTemplatesFull?gameid=${gameId}`)) ?? [];
+  };
+
+  // Sets these of the card's properties (made where missing; "" only empties one the
+  // card has). Done before the card
+  // update, which reloads the card's page, so the page reads the new values.
+  const setCardProperties = async (values) => {
+    const names = Object.keys(values);
+    const existing = (await WebHelper.getAsync(
+      `properties/QueryProperties?parentIds=${dto.id}&names=${names.join(",")}`
+    )) ?? [];
+    const toUpdate = [];
+    for (const name of names) {
+      const property = existing.find((p) => p.name === name);
+      if (property) {
+        if (property.value !== values[name]) toUpdate.push({ ...property, value: values[name] });
+      } else if (values[name] !== "") {
+        WebSocketManagerInstance.Send({
+          command: "property_add",
+          data: { name, value: values[name], parentId: dto.id, EntityName: "CardModel" },
+        });
       }
-
-      // Load the template
-      const gameId = await ClientMediator.sendCommandAsync("Game", "GetGameId");
-      const allTemplates = await WebHelper.getAsync(`materials/GetTemplatesFull?gameid=${gameId}`);
-      const template = allTemplates?.find((t) => t.id === templateId);
-      if (!template) {
-        toaster.create({ description: "Template not found.", type: "error", duration: 4000 });
-        return;
-      }
-
-      // Update mainResource + additionalResources
-      WebSocketManagerInstance.Send({
-        command: "card_update",
-        data: {
-          ...dto,
-          mainResource: template.mainResource ?? null,
-          additionalResources: template.additionalResources ?? [],
-        },
-      });
-
-      // Update token property from template
-      const templateProps = await WebHelper.getAsync(
-        `properties/QueryProperties?parentIds=${templateId}&names=token`
-      );
-      const tokenValue = templateProps?.find((p) => p.name === "token")?.value ?? null;
-
-      if (tokenValue) {
-        const existingTokenProps = await WebHelper.getAsync(
-          `properties/QueryProperties?parentIds=${dto.id}&names=token`
-        );
-        const existingToken = existingTokenProps?.find((p) => p.name === "token");
-        if (existingToken) {
-          await WebHelper.postAsync("properties/UpdateBulk", [{ ...existingToken, value: tokenValue }]);
-        } else {
-          WebSocketManagerInstance.Send({
-            command: "property_add",
-            data: { name: "token", value: tokenValue, parentId: dto.id, EntityName: "CardModel" },
-          });
-        }
-      }
-
-      toaster.create({ description: "Card updated from template.", type: "success", duration: 4000 });
-    } catch (err) {
-      console.error("handleUpdateFromTemplate error:", err);
-      toaster.create({ description: "Failed to update from template.", type: "error", duration: 4000 });
-    } finally {
-      setUpdatingFromTemplate(false);
     }
+    if (toUpdate.length) await WebHelper.postAsync("properties/UpdateBulk", toUpdate);
+  };
+
+  // The template's page, scripts and default token onto this card.
+  const applyTemplate = async (template) => {
+    const templateProps = await WebHelper.getAsync(
+      `properties/QueryProperties?parentIds=${template.id}&names=token`
+    );
+    const tokenValue = templateProps?.find((p) => p.name === "token")?.value ?? null;
+    if (tokenValue) await setCardProperties({ token: tokenValue });
+
+    WebSocketManagerInstance.Send({
+      command: "card_update",
+      data: {
+        ...dto,
+        mainResource: template.mainResource ?? null,
+        additionalResources: template.additionalResources ?? [],
+      },
+    });
+  };
+
+  // Another template for this card: the link (its id, and its key, by which the card
+  // finds it again in another game), then its page. The card's values stay.
+  const handleChangeTemplate = async (template) => {
+    await setCardProperties({ template_id: template.id, template_key: template.key ?? "" });
+    await applyTemplate(template);
   };
 
   return (
     <BasePanel>
-      <Tabs.Root defaultValue={"settings"} marginTop={3} size="md" variant="enclosed">
-        <Tabs.List>
+      <SettingsTabsRoot defaultValue={"settings"} marginTop={3} size="sm" variant="enclosed">
+        <SettingsTabsList>
           <Tabs.Trigger value="settings">General</Tabs.Trigger>
-          <Tabs.Trigger value="token">Token Settings</Tabs.Trigger>
+          <Tabs.Trigger value="template">Template</Tabs.Trigger>
+          <Tabs.Trigger value="token">Token</Tabs.Trigger>
           <Tabs.Trigger value="perms">Permissions</Tabs.Trigger>
           <Tabs.Trigger value="props">Properties</Tabs.Trigger>
-        </Tabs.List>
-        <Tabs.Content value="settings">
+        </SettingsTabsList>
+        <SettingsTabContent value="settings">
           <SettingsPanelWithPropertySettings
             dto={dto}
             entityName={"CardModel"}
             editableKeyLabelDict={generalSettings}
             onSave={sendSettingsUpdate}
           />
-        </Tabs.Content>
-        <Tabs.Content value="token">
+        </SettingsTabContent>
+        <SettingsTabContent value="template">
+          <TemplateTab
+            key={dto.id}
+            cardId={dto.id}
+            loadTemplates={loadTemplates}
+            onChange={handleChangeTemplate}
+            onUpdate={applyTemplate}
+          />
+        </SettingsTabContent>
+        <SettingsTabContent value="token">
           <SettingsPanelWithPropertySettings
             key={dto.id}
             dto={dto}
             entityName={"CardModel"}
             editableKeyLabelDict={tokenEditables}
           />
-          <Box mx="4px" mt="4px" mb="8px" p="12px" borderWidth="1px" borderColor="rgb(70,70,70)" borderRadius="md">
-            <Text fontSize="sm" fontWeight="medium" color="gray.200" mb="6px">Update from template</Text>
-            <Text fontSize="xs" color="gray.400" mb="8px">
-              Pulls main resource, additional resources, and default token from this card's assigned template.
-            </Text>
-            <Button size="sm" variant="outline" loading={updatingFromTemplate} onClick={handleUpdateFromTemplate}>
-              <HStack gap="6px">
-                <Icon as={FaArrowUp} />
-                <span>Update from template</span>
-              </HStack>
-            </Button>
-          </Box>
-        </Tabs.Content>
-        <Tabs.Content value="perms">
+        </SettingsTabContent>
+        <SettingsTabContent value="perms">
           <SecuritySettingsPanel dto={dto} type="CardModel" />
-        </Tabs.Content>
-        <Tabs.Content value="props">
+        </SettingsTabContent>
+        <SettingsTabContent value="props">
           <PropertiesSettingsPanel dto={dto} type="CardModel" />
-        </Tabs.Content>
-      </Tabs.Root>
+        </SettingsTabContent>
+      </SettingsTabsRoot>
 
       <Subscribable
         commandPrefix={"card_update"}

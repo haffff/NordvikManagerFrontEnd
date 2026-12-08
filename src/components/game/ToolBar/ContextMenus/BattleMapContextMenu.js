@@ -46,6 +46,7 @@ import AddonMenuItems from "../../../uiComponents/base/DDItems/AddonMenuItems";
 import { setMenuContext } from "../../../uiComponents/base/DDItems/menuItemsStore";
 import { inspectedToken } from "./inspectedToken";
 import { battleMapMenuContexts } from "./battleMapMenuContexts";
+import { asOneStep, recordUpdate } from "../../../BattleMap/Helpers/mapUndo";
 
 // Touch on the map, between the canvas and the menu's trigger. The map has its own
 // long-press (touchGestures), which opens this menu at the finger; the menu's built-in
@@ -254,6 +255,8 @@ export const BattleMapContextMenu = ({ width, battleMapId, canvas, children }) =
   };
 
   const setTokenControlsLock = (obj, locked) => {
+    const lockFields = (o) => ({ fields: { lockScalingX: !!o.lockScalingX, lockScalingY: !!o.lockScalingY, lockRotation: !!o.lockRotation } });
+    const before = lockFields(obj);
     obj.set({
       lockScalingX: locked,
       lockScalingY: locked,
@@ -270,9 +273,10 @@ export const BattleMapContextMenu = ({ width, battleMapId, canvas, children }) =
       command: "element_update",
       data: dto,
     });
+    recordUpdate(currentMap?.id, obj, before, lockFields(obj));
   };
 
-  const SwitchLayer = (layer) => {
+  const SwitchLayer = (layer) => asOneStep(() => {
     selectedObjects.forEach((obj) => {
       // Only id and layer: no position, which inside a multi-selection is relative to it.
       var dto = DTOConverter.ConvertToDTOMinified(obj, []);
@@ -283,18 +287,27 @@ export const BattleMapContextMenu = ({ width, battleMapId, canvas, children }) =
         data: dto,
         action: "layer",
       });
+      recordUpdate(currentMap?.id, obj,
+        { layer: obj.layer, insideLayerIndex: obj.insideLayerIndex ?? 0 },
+        { layer, insideLayerIndex: 0 });
     });
     // The elements may not be selectable on the layer shown any more.
     if (selectedObjects.length > 1) {
       canvas.discardActiveObject?.();
       canvas.requestRenderAll?.();
     }
-  };
+  });
+
+  // Bring forward / send backward, undoable.
+  const recordPlace = (obj, before) => recordUpdate(currentMap?.id, obj,
+    { layer: obj.layer, insideLayerIndex: before ?? 0 },
+    { layer: obj.layer, insideLayerIndex: obj.insideLayerIndex ?? 0 });
 
   const AddToTurnOrder = () =>
     TurnOrderService.Add({ mapId: currentMap?.id, elementIds: selectedTokens.map((t) => t.id) });
 
   const MoveUp = () => {
+    const before = selectedObjects[0].insideLayerIndex;
     if (!selectedObjects[0].insideLayerIndex) {
       selectedObjects[0].insideLayerIndex = 1;
     } else {
@@ -306,9 +319,11 @@ export const BattleMapContextMenu = ({ width, battleMapId, canvas, children }) =
       data: DTOConverter.ConvertToDTO(selectedObjects[0]),
       action: "layer",
     });
+    recordPlace(selectedObjects[0], before);
   };
 
   const MoveDown = () => {
+    const before = selectedObjects[0].insideLayerIndex;
     if (!selectedObjects[0].insideLayerIndex) {
       selectedObjects[0].insideLayerIndex = -1;
     } else {
@@ -320,12 +335,19 @@ export const BattleMapContextMenu = ({ width, battleMapId, canvas, children }) =
       data: DTOConverter.ConvertToDTO(selectedObjects[0]),
       action: "layer",
     });
+    recordPlace(selectedObjects[0], before);
   };
 
   const SetPermission = (playerId, bits) => {
     const permissions = { [playerId]: bits };
     selectedObjects.forEach((obj) => {
       if (!obj?.id) return;
+      // Everyone's None is "GM only": the GMs' map shows it faded (gmOnly). Sent before the
+      // permission, so players who now may see it load it without the mark.
+      if (playerId === UtilityHelper.EmptyGuid && Boolean(obj.gmOnly) !== (bits === PERM_LEVEL.NONE)) {
+        obj.gmOnly = bits === PERM_LEVEL.NONE;
+        WebSocketManagerInstance.Send(CommandFactory.CreateUpdateCommand(DTOConverter.ConvertToDTOMinified(obj, ["gmOnly"])));
+      }
       WebSocketManagerInstance.Send(CommandFactory.CreateUpdatePermissionsCommand(obj.id, 'ElementModel', permissions));
     });
     // Optimistic update so checkmark reflects the change immediately.

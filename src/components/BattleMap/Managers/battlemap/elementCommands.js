@@ -3,6 +3,8 @@ import CommandFactory from "../../Factories/CommandFactory";
 import { fabric } from "fabric";
 import { selectAll } from "../../Helpers/MapSelection";
 import { toaster } from "../../../ui/toaster";
+import { asOneStep, redo, sendAdd, sendRemove, undo } from "../../Helpers/mapUndo";
+import { undoSketch } from "../../Behaviors/Client/Draw/sketches";
 
 // What's done to the selected elements: group, remove, copy and paste.
 /** A group's parts as fabric JSON, each placed on the map as it shows inside the group. */
@@ -54,6 +56,14 @@ export const elementCommands = {
     },
     CopyElements: {
       description: 'Copies selected canvas objects to the internal clipboard.',
+      args: [],
+    },
+    Undo: {
+      description: 'Undoes your last change on the map: a move, resize, turn, layer change, add or delete (while sketching: the last sketch).',
+      args: [],
+    },
+    Redo: {
+      description: 'Does again what you last undid on the map.',
       args: [],
     },
     PasteElements: {
@@ -133,14 +143,31 @@ export const elementCommands = {
       selectAll(this._canvas);
     },
 
+    // Removed together, undone together. Out of the selection first: the copies undo keeps
+    // need the elements' places on the map, not in the selection.
     RemoveSelected() {
-      let selectedObjects = this._BMQueryService.GetSelectedObjects();
-      if (selectedObjects !== undefined) {
-        selectedObjects.forEach((element) => {
-          let cmd = CommandFactory.CreateDeleteCommand(element);
-          WebSocketManagerInstance.Send(cmd);
-        });
+      const selectedObjects = this._BMQueryService.GetSelectedObjects();
+      if (!selectedObjects?.length) return;
+      const mapId = this._BMQueryService.GetSelectedMapID();
+      this._canvas.discardActiveObject();
+      asOneStep(() => selectedObjects.forEach((element) => sendRemove(element, mapId)));
+    },
+
+    // While sketching, Ctrl+Z takes back the last sketch (sketches aren't map elements).
+    Undo() {
+      if (this._canvas.freeDrawMode && this._canvas.freeDrawSketch) {
+        undoSketch(this._canvas, this.contextId);
+        return;
       }
+      this._canvas.discardActiveObject();
+      undo(this._BMQueryService.GetSelectedMapID(), this._canvas, this.contextId);
+      this._canvas.requestRenderAll();
+    },
+
+    Redo() {
+      this._canvas.discardActiveObject();
+      redo(this._BMQueryService.GetSelectedMapID(), this._canvas, this.contextId);
+      this._canvas.requestRenderAll();
     },
 
     // A snapshot of each element as it's saved: fabric's own serialization with the map's
@@ -190,7 +217,7 @@ export const elementCommands = {
       const mapId = this._BMQueryService.GetSelectedMapID();
       const properties = await Promise.all(clipboard.copies.map((copy) => copy.properties));
 
-      clipboard.copies.forEach((copy, i) => {
+      asOneStep(() => clipboard.copies.forEach((copy, i) => {
         const object = JSON.parse(JSON.stringify(copy.object));
         delete object.id;
         withoutLoadedSources(object);
@@ -201,12 +228,11 @@ export const elementCommands = {
           object.left += offset;
           object.top += offset;
         }
-        const cmd = CommandFactory.CreateAddCommand(
+        sendAdd(
           { object: JSON.stringify(object), layer, mapId, insideLayerIndex: copy.insideLayerIndex, properties: newProperties(properties[i]) },
-          true
+          { command: { withSelection: true } }
         );
-        WebSocketManagerInstance.Send(cmd);
-      });
+      }));
 
       toaster.create({ title: "Pasted", description: "Pasted " + clipboard.copies.length + " elements.", type: "success", duration: 5000 });
       return undefined;

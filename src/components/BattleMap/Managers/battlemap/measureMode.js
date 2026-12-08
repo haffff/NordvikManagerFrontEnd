@@ -1,8 +1,13 @@
 import { fabric } from "fabric";
 import ClientMediator from "../../../../ClientMediator";
-import UtilityHelper from "../../../../helpers/UtilityHelper";
+import { loadMapUnits } from "../../Helpers/mapUnits";
 import { glowTokensIn } from "../../Helpers/areaGlow";
 import { areaColors } from "../../Helpers/areaColors";
+import { endMeasure } from "../../Behaviors/Client/Measure/endMeasure";
+import { sizeLabelTemplate } from "../../Helpers/sizeLabel";
+
+const isTyping = (target) =>
+  target instanceof Element && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
 // The ruler.
 export const measureMode = {
@@ -12,6 +17,7 @@ export const measureMode = {
       args: [
         { name: 'enabled', type: 'boolean', required: true },
         { name: 'type', type: 'string', required: false },
+        { name: 'options', type: 'object', required: false },
       ],
     },
   },
@@ -27,6 +33,7 @@ export const measureMode = {
       measureObject,
       additionalObject,
       playerColor,
+      options,
     }) {
       if (isCommand && enabled === undefined) {
         return "enabled is required.";
@@ -43,6 +50,8 @@ export const measureMode = {
         canvas.modeLock = true;
         canvas.discardActiveObject();
         canvas.measureMode = true;
+        // This start, told apart from a later one (a shape switch is off, then on again).
+        const run = (canvas.measureRun = (canvas.measureRun ?? 0) + 1);
         canvas.selection = false;
         canvas.modeType = type;
         canvas.measure = { visibleToOthers: true };
@@ -66,52 +75,31 @@ export const measureMode = {
           });
         }
 
-        canvas.measure.measureObject = measureObject ?? new fabric.Textbox("0", {
-          left: 0,
-          top: 0,
-          width: 200,
-          height: 90,
-          fontSize: 56,
-          fill: playerColor,
-          selectable: false,
-          editable: false,
-        });
+        // The size label: one line, styled when placed (Helpers/sizeLabel.js, as Area's).
+        canvas.measure.measureObject = measureObject ?? sizeLabelTemplate();
 
         canvas.measure.additionalObject = additionalObject ?? undefined;
 
-        // Fetch map and gameId in parallel — they don't depend on each other
-        const [map, gameId] = await Promise.all([
-          ClientMediator.sendCommandAsync("BattleMap", "GetSelectedMap", { contextId: this.contextId }),
-          ClientMediator.sendCommandAsync("Game", "GetGameId", {}),
-        ]);
+        // What the Measure tool was last set to (visibleToOthers, dissappearAfter = keep,
+        // highlightTokens, coneAngle); only what applies to this shape.
+        const known = ["visibleToOthers", "dissappearAfter"]
+          .concat(canvas.measure.highlightTokens !== undefined ? ["highlightTokens"] : [])
+          .concat(type === "Cone" ? ["coneAngle"] : []);
+        for (const name of known) if (options?.[name] !== undefined) canvas.measure[name] = options[name];
 
-        // Fetch both settings collections in parallel too
-        const [measureSettings, gameMeasureSettings] = await Promise.all([
-          ClientMediator.sendCommandAsync("Properties", "GetByNames", {
-            parentId: map.id ?? map.Id,
-            names: ["baseDistanceUnit", "useSquaredSystem", "baseDistancePerSquare"],
-          }),
-          ClientMediator.sendCommandAsync("Properties", "GetByNames", {
-            parentId: gameId,
-            names: ["baseDistanceUnit", "useSquaredSystem", "baseDistancePerSquare"],
-          }),
-        ]);
-
-        // Single-pass: build a lookup map instead of 6 separate .find() calls
-        const toMap = (arr) => Object.fromEntries((arr ?? []).map((s) => [s.name, s.value]));
-        const ms = toMap(measureSettings);
-        const gms = toMap(gameMeasureSettings);
-
-        canvas.measure = {
-          ...canvas.measure,
-          units: ms.baseDistanceUnit ?? gms.baseDistanceUnit ?? "ft",
-          realisticMeasure: UtilityHelper.ParseBool(ms.useSquaredSystem) ?? UtilityHelper.ParseBool(gms.useSquaredSystem) ?? false,
-          distancePerSquare: ms.baseDistancePerSquare
-            ? parseInt(ms.baseDistancePerSquare)
-            : gms.baseDistancePerSquare
-              ? parseInt(gms.baseDistancePerSquare)
-              : 5,
+        // Esc leaves the tool, unless you're typing somewhere.
+        canvas.measureEscape = (e) => {
+          if (e.key !== "Escape" || isTyping(e.target)) return;
+          this.SetMeasureMode({ enabled: false });
         };
+        window.addEventListener("keydown", canvas.measureEscape);
+
+        const units = await loadMapUnits(this.contextId);
+        // Left (Esc, another tool) or started again while the units loaded: that one sets the tool
+        // up, or nothing should; going on would bring the overlay back and leave every element
+        // unselectable with nothing to restore them.
+        if (canvas.measureRun !== run || !canvas.measureMode) return;
+        canvas.measure = { ...canvas.measure, ...units };
 
         this._addPopupAndOverlay(overlayContent, popupContent);
 
@@ -127,6 +115,7 @@ export const measureMode = {
       } else {
         if (canvas.measureMode) {
           this.CleanPreviews();
+          endMeasure(canvas, this.contextId); // also one whose shapes are still being made
           glowTokensIn(canvas, null, "", "beforeMeasureShadow");
           canvas.modeLock = undefined;
           canvas.measureMode = undefined;
@@ -134,6 +123,10 @@ export const measureMode = {
           canvas.modeType = undefined;
           canvas.measure = undefined;
           canvas.dragModeLock = false;
+          if (canvas.measureEscape) {
+            window.removeEventListener("keydown", canvas.measureEscape);
+            canvas.measureEscape = undefined;
+          }
 
           this._removePopupAndOverlay();
 

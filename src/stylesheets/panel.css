@@ -10,6 +10,13 @@
     background-color: var(--nordvik-background-color);
 }
 
+/* A panel inside another (a settings form in a settings tab) fills it exactly: with the
+   margin it was 2px too wide and tall, and the tab showed scrollbars both ways. */
+.nm_basePanel .nm_basePanel
+{
+    margin: 0;
+}
+
 .nm_adminIconButton
 {
     position: relative;

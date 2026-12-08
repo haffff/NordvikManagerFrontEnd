@@ -1,7 +1,7 @@
 import { fabric } from "fabric";
-import { ActiveTransportManager as WebSocketManagerInstance } from "../../../../../helpers/transport";
 import DTOConverter from "../../../DTOConverter";
 import { addSketch } from "./sketches";
+import { sendAdd } from "../../../Helpers/mapUndo";
 
 export class OnPathCreatedFreeDrawClientBehavior {
   Handle(opt, canvas, map, battleMapId) {
@@ -15,10 +15,7 @@ export class OnPathCreatedFreeDrawClientBehavior {
       let dto = DTOConverter.ConvertToDTO(opt.path);
       dto.mapId = map.id;
       dto.layer = canvas.selectedLayer;
-      WebSocketManagerInstance.Send({
-        command: "element_add",
-        data: dto,
-      });
+      sendAdd(dto);
       canvas.remove(opt.path);
     }
   }

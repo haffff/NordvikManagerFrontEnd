@@ -6,10 +6,11 @@ import CommandFactory from "../../BattleMap/Factories/CommandFactory";
 import { useCustomLayers } from "../../uiComponents/hooks/useCustomLayers";
 import { FaEye } from "@react-icons/all-files/fa/FaEye";
 import { FaEyeSlash } from "@react-icons/all-files/fa/FaEyeSlash";
-import { FaUserSecret } from "@react-icons/all-files/fa/FaUserSecret";
+import { FaBan } from "@react-icons/all-files/fa/FaBan";
 import { layerFlagUpdate, layerState } from "../../BattleMap/Helpers/layerVisibility";
+import { IconChoice } from "../panels/ToolsPanel/ToolOptionsLayout";
 
-// One row for an existing custom layer: name (rename on blur), hide / GM only,
+// One row for an existing custom layer: name (rename on blur), who sees it,
 // move up/down, remove.
 const LayerRow = React.memo(({ row, propertyId, canMoveUp, canMoveDown, onRemove, onMove }) => {
   const [name, setName] = React.useState(row.name);
@@ -51,33 +52,21 @@ const LayerRow = React.memo(({ row, propertyId, canMoveUp, canMoveDown, onRemove
   );
 });
 
-// Hidden (nobody sees it) and GM only (only those who can edit the game see it, faded).
+// Who sees the layer: one of three, the chosen one pressed. The icons are the GM-only
+// areas' (Tools → Area): an eye for everyone, a crossed-out eye for the GMs only.
+const LAYER_VISIBILITY = [
+  { value: "visible", label: "Visible to everyone", icon: <FaEye /> },
+  { value: "gmOnly", label: "GM only: players don't see it (you see it faded)", icon: <FaEyeSlash /> },
+  { value: "hidden", label: "Hidden for everyone", icon: <FaBan /> },
+];
+
 const LayerVisibilityButtons = ({ row, propertyId }) => {
   const state = layerState(row);
-  const setState = (next) => WebSocketManagerInstance.Send(layerFlagUpdate(propertyId, row, next));
   return (
-    <>
-      <Button
-        size="2xs"
-        variant={state === "hidden" ? "subtle" : "ghost"}
-        aria-pressed={state === "hidden"}
-        aria-label={state === "hidden" ? `${row.name}: hidden (click to show)` : `${row.name}: visible (click to hide)`}
-        title={state === "hidden" ? "Hidden for everyone — click to show" : "Visible — click to hide for everyone"}
-        onClick={() => setState(state === "hidden" ? "visible" : "hidden")}
-      >
-        <Icon as={state === "hidden" ? FaEyeSlash : FaEye} />
-      </Button>
-      <Button
-        size="2xs"
-        variant={state === "gmOnly" ? "subtle" : "ghost"}
-        aria-pressed={state === "gmOnly"}
-        aria-label={state === "gmOnly" ? `${row.name}: GM only (click to make visible to players)` : `${row.name}: for everyone (click to make GM only)`}
-        title={state === "gmOnly" ? "GM only — click to show players too" : "Click to make GM only (players don't see it)"}
-        onClick={() => setState(state === "gmOnly" ? "visible" : "gmOnly")}
-      >
-        <Icon as={FaUserSecret} />
-      </Button>
-    </>
+    <IconChoice options={LAYER_VISIBILITY} value={state} label={`${row.name}: who sees it`}
+      onChange={(next) => {
+        if (next !== state) WebSocketManagerInstance.Send(layerFlagUpdate(propertyId, row, next));
+      }} />
   );
 };
 

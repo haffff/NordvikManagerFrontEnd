@@ -1,6 +1,8 @@
 import * as React from "react";
 import {
+  Badge,
   Box,
+  Button,
   Flex,
   Icon,
   IconButton,
@@ -12,6 +14,9 @@ import * as Dockable from "@hlorenzi/react-dockable";
 import { FaSearch } from "@react-icons/all-files/fa/FaSearch";
 import { FaPaperPlane } from "@react-icons/all-files/fa/FaPaperPlane";
 import { FaDiceD20 } from "@react-icons/all-files/fa/FaDiceD20";
+import { FaBroom } from "@react-icons/all-files/fa/FaBroom";
+import { FaTimes } from "@react-icons/all-files/fa/FaTimes";
+import { usePermissions } from "../../../contexts/PermissionsContext";
 import { Tooltip } from "../../ui/tooltip";
 import { PopoverRoot, PopoverTrigger, PopoverContent, PopoverBody } from "../../ui/popover";
 import DiceRoller from "../dice/DiceRoller";
@@ -54,6 +59,27 @@ const TEXT_MUTED = themeColors.textMuted;
 // Exported for direct unit testing — otherwise module-private.
 export const stampKey  = (item) => ({ ...item, _reactKey: item?.id ?? item?.Id ?? UtilityHelper.GenerateUUID() });
 export const stampKeys = (items) => (items ?? []).map(stampKey);
+
+// The stored message's id: history has it as id; a live chat_push carries it as messageId
+// (older GM servers send none, and local "/c" results have none: those can't be deleted).
+export const messageIdOf = (item) => item?.id ?? item?.Id ?? item?.messageId ?? null;
+
+// A delete or clear the server refused (or failed) comes back to its sender with that result:
+// nothing was deleted, for anyone.
+const refused = (event) => event?.result != null && event.result !== "Ok";
+
+/** The chat after a chat_* push: a new message, one the GM deleted, or the GM's clear. */
+export const applyChatEvent = (items, event) => {
+  if ((event?.command === "chat_remove" || event?.command === "chat_clear") && refused(event)) return items;
+  switch (event?.command) {
+    case "chat_remove":
+      return items.filter((item) => messageIdOf(item) !== event.data);
+    case "chat_clear":
+      return [];
+    default:
+      return [stampKey(event?.messageId ? { ...event, id: event.messageId } : event), ...items];
+  }
+};
 
 // ── Command autocompletion ────────────────────────────────────────────────────
 // Parses the textarea value whenever it starts with "/c " and shows a floating
@@ -281,12 +307,19 @@ function useCommandAutocomplete(message, setMessage, textareaRef, players, meId)
 // Renders one message bubble. The sender attribution row appears below the
 // last consecutive message in each player's run (i.e. when nextItem is from
 // a different player).
-const ChatBubble = React.memo(({ item, nextItem, players, currentPlayerId, gmId, onWhisper }) => {
+const ChatBubble = React.memo(({ item, nextItem, players, currentPlayerId, gmId, onWhisper, onDelete }) => {
   const player     = players.find((y) => y.id === item.playerId);
   const isSelf     = player !== undefined && player.id === currentPlayerId;
-  const showSender = item.playerId !== nextItem?.playerId;
+  // Sent by an AI: a tool call (MCP, the assistant) or an AI player. The server sets viaAgent.
+  const byAi       = Boolean(item.viaAgent || player?.isAgent);
+  // Rolls (templates) always say whose they are, and a run ends where an AI takes over (or stops).
+  const showSender = Boolean(item.isTemplate) || item.playerId !== nextItem?.playerId
+    || byAi !== Boolean(nextItem?.viaAgent || player?.isAgent);
   // Whisper / GM roll — seen only by the sender, the recipient and the GM.
   const privacy    = describePrivacy(item, { players, meId: currentPlayerId, gmId });
+  // In the GM's clear mode (onDelete set), a stored message (it has an id) shows its delete button.
+  const messageId  = messageIdOf(item);
+  const deletable  = Boolean(onDelete && messageId);
 
   return (
     <Flex direction="column" gap="4px">
@@ -297,8 +330,8 @@ const ChatBubble = React.memo(({ item, nextItem, players, currentPlayerId, gmId,
       )}
       {/* Bubble */}
       <Box
-        className={isSelf ? "nm_chatMessage nm_chatMessage_own" : "nm_chatMessage"}
-        px="10px"
+        pl="10px"
+        pr={deletable ? "28px" : "10px"}
         py="7px"
         mx="8px"
         borderRadius="6px"
@@ -309,11 +342,30 @@ const ChatBubble = React.memo(({ item, nextItem, players, currentPlayerId, gmId,
         fontSize="13px"
         color="var(--nordvik-text-color)"
         wordBreak="break-word"
+        position={deletable ? "relative" : undefined}
+        className={isSelf ? "nm_chatMessage nm_chatMessage_own" : "nm_chatMessage"}
       >
         <ChatMessageContent item={item} />
+        {deletable && (
+          <IconButton
+            size="2xs"
+            variant="subtle"
+            colorPalette="red"
+            aria-label="Delete message"
+            title="Delete this message for everyone"
+            position="absolute"
+            top="4px"
+            right="4px"
+            minW="18px"
+            h="18px"
+            onClick={() => onDelete(messageId)}
+          >
+            <Icon as={FaTimes} boxSize="10px" />
+          </IconButton>
+        )}
       </Box>
 
-      {/* Sender label — only on the last message in a consecutive run */}          {showSender && (
+      {/* Sender label — on the last message in a consecutive run, and on every roll */}          {showSender && (
             <Flex direction="row" alignItems="center" gap="6px" px="8px" mt="2px" mb="10px">
           {player && <PlayerAvatar size="20px" player={player} />}
           {player && !isSelf && onWhisper ? (
@@ -335,6 +387,11 @@ const ChatBubble = React.memo(({ item, nextItem, players, currentPlayerId, gmId,
             <Text fontSize="11px" color={TEXT_MUTED} fontStyle="italic">
               {player?.name ?? "[Unknown]"}
             </Text>
+          )}
+          {byAi && (
+            <Tooltip content={player?.isAgent ? "An AI player" : `Sent by ${player?.name ?? "this player"}'s AI`}>
+              <Badge className="nm_chatAiBadge" colorPalette="purple" variant="subtle" size="xs">AI</Badge>
+            </Tooltip>
           )}
         </Flex>
       )}
@@ -375,6 +432,12 @@ export const ChatPanel = () => {
   const [searchOpen,      setSearchOpen     ] = React.useState(false);
   const [loading,         setLoading        ] = React.useState(true);
   const searchActive = !!(filter || from);
+  // GMs and co-GMs (Edit on the game) may clean up the chat; the server checks the same.
+  const { canEditGame } = usePermissions();
+  // Clear mode (the broom): only while it's on do messages show their delete buttons, so a
+  // stray click in play never deletes anything.
+  const [clearMode, setClearMode] = React.useState(false);
+  const cleaning = canEditGame && clearMode;
 
   // Stable refs so callbacks never go stale
   const loadedPagesRef = React.useRef(0);
@@ -495,7 +558,23 @@ export const ChatPanel = () => {
 
   // ── Incoming WS chat message ────────────────────────────────────────────────
   const onChatMessage = React.useCallback((event) => {
-    setItems((prev) => [stampKey(event), ...prev]);
+    setItems((prev) => applyChatEvent(prev, event));
+    // After a clear, older pages are gone too.
+    if (event?.command === "chat_clear" && (event.result == null || event.result === "Ok")) {
+      setReachedTop(false);
+      setLoadedPages(0);
+    }
+  }, []);
+
+  // ── GM clean-up: the server deletes, then tells everyone's chat ─────────────
+  const deleteMessage = React.useCallback((messageId) => {
+    WebSocketManagerInstance.Send({ command: "chat_remove", data: messageId });
+  }, []);
+
+  const clearChat = React.useCallback(() => {
+    if (!window.confirm("Clear the chat? Every message is deleted for everyone, including rolls and whispers.")) return;
+    WebSocketManagerInstance.Send({ command: "chat_clear", data: null });
+    setClearMode(false);
   }, []);
 
   // ── Player settings update (no state mutation) ──────────────────────────────
@@ -526,7 +605,12 @@ export const ChatPanel = () => {
       if (!x || x.length === 0) {
         setReachedTop(true);
       } else {
-        setItems((prev) => [...prev, ...stampKeys(x)]);
+        // Pages count from the newest message, so ones that arrived since push older ones a
+        // page further: skip what's already shown.
+        setItems((prev) => {
+          const shown = new Set(prev.map(messageIdOf).filter(Boolean));
+          return [...prev, ...stampKeys(x.filter((item) => !shown.has(messageIdOf(item))))];
+        });
         setLoadedPages(nextPage);
       }
     } catch (err) {
@@ -622,6 +706,7 @@ export const ChatPanel = () => {
                 currentPlayerId={currentPlayerId}
                 gmId={gmId}
                 onWhisper={startWhisper}
+                onDelete={cleaning ? deleteMessage : undefined}
               />
             ))
           )}
@@ -632,6 +717,31 @@ export const ChatPanel = () => {
             </Flex>
           )}
         </Flex>
+
+        {cleaning && (
+          <Flex
+            data-testid="chat-clear-mode"
+            alignItems="center"
+            gap="8px"
+            px="10px"
+            py="5px"
+            flexShrink={0}
+            bg="rgba(220, 60, 60, 0.12)"
+            borderTopWidth="1px"
+            borderColor="rgba(220, 60, 60, 0.45)"
+          >
+            <Icon as={FaBroom} color="red.300" boxSize="12px" />
+            <Text fontSize="12px" color="var(--nordvik-text-color)" flex={1}>
+              Clear mode: click × on a message to delete it for everyone.
+            </Text>
+            <Button size="2xs" variant="subtle" colorPalette="red" onClick={clearChat}>
+              Clear all
+            </Button>
+            <Button size="2xs" variant="ghost" onClick={() => setClearMode(false)}>
+              Done
+            </Button>
+          </Flex>
+        )}
 
         <Separator borderColor={BORDER_CLR} />        {/* Compose area */}
         <Flex
@@ -736,6 +846,25 @@ export const ChatPanel = () => {
               </PopoverBody>
             </PopoverContent>
           </PopoverRoot>
+
+          {canEditGame && (
+            <IconButton
+              size="sm"
+              variant={clearMode ? "solid" : "ghost"}
+              colorPalette={clearMode ? "red" : undefined}
+              aria-label="Clear mode"
+              aria-pressed={clearMode}
+              title={clearMode ? "Clear mode is on: click to turn it off" : "Clear mode: delete chat messages"}
+              alignSelf="flex-end"
+              mb="1px"
+              ml="4px"
+              flexShrink={0}
+              color={clearMode ? undefined : TEXT_MUTED}
+              onClick={() => setClearMode((on) => !on)}
+            >
+              <Icon as={FaBroom} />
+            </IconButton>
+          )}
 
           <Tooltip content="Send (Enter)" openDelay={300}>
             <IconButton

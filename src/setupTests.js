@@ -1,7 +1,21 @@
+/* global globalThis */
 // jest-dom adds custom matchers for asserting on DOM nodes (works with Vitest too)
 import '@testing-library/jest-dom/vitest';
 import { render } from '@testing-library/react';
 import { ChakraProvider, defaultSystem } from '@chakra-ui/react';
+import { packJson } from '../vite/reactIconPacks.js';
+
+// The react-icons packs are files the build writes (helpers/ReactIconPackLoaders.js fetches
+// them): tests get them from node_modules, as the dev server serves them. A test that
+// replaces fetch itself still can.
+const fetchBefore = globalThis.fetch;
+globalThis.fetch = (url, ...rest) => {
+  const pack = /\/icon-packs\/[^/]+\/(\w+)\.json$/.exec(String(url?.url ?? url))?.[1];
+  if (pack) {
+    return Promise.resolve(new Response(packJson(pack), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+  }
+  return fetchBefore ? fetchBefore(url, ...rest) : Promise.reject(new Error(`No fetch in tests: ${url}`));
+};
 
 // Chakra UI v3 relies on these browser APIs that jsdom does not implement.
 // Provide minimal stubs so ChakraProvider can initialise without hanging.

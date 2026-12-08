@@ -1,5 +1,6 @@
 import { ActiveTransportManager as WebSocketManagerInstance } from "../../../../../helpers/transport";
 import { measureArea, measureLabel } from "../../../Helpers/measure";
+import { sizeLabelAt } from "../../../Helpers/sizeLabel";
 import { placeArea } from "../../../Helpers/buildArea";
 import { glowTokensIn, glowUpdate } from "../../../Helpers/areaGlow";
 
@@ -33,8 +34,7 @@ export class OnMouseMoveMeasureUpdateClientBehavior {
     }
 
     measure.set({
-      left: to.x + 10,
-      top: to.y + 10,
+      ...sizeLabelAt(to, map.gridSize),
       text: measureLabel(type, from, to, { gridSize: map.gridSize, ...canvas.measure }),
     });
 

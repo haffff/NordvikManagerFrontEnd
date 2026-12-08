@@ -1,6 +1,7 @@
 import * as React from "react";
 import { pickableTemplates } from "../../../helpers/pickableTemplates";
 import { Tabs } from "@chakra-ui/react";
+import { SettingsTabContent, SettingsTabsList, SettingsTabsRoot } from "./SettingsLayout";
 import * as Dockable from "@hlorenzi/react-dockable";
 import { ActiveTransportManager as WebSocketManagerInstance } from "../../../helpers/transport";
 import CommandFactory from "../../BattleMap/Factories/CommandFactory";
@@ -15,6 +16,7 @@ import useGame from "../../uiComponents/hooks/useGameHook";
 import ClientMediator from "../../../ClientMediator";
 import { toaster } from "../../ui/toaster";
 import LayerListEditor from "./LayerListEditor";
+import AiSettingsTab from "./AiSettingsTab";
 import { usePermissions } from "../../../contexts/PermissionsContext";
 
 export const GameSettingsPanel = () => {
@@ -137,14 +139,6 @@ export const GameSettingsPanel = () => {
 
   const advancedEditables = [
     {
-      key: "untrustedClientScripts",
-      property: true,
-      label:
-        "Use client scripts from not trusted source (Game will be marked as unsafe)",
-      toolTip: "",
-      type: "boolean",
-    },
-    {
       key: "disallowPlayerLayouts",
       property: true,
       label: "Prevent players from saving their own layouts",
@@ -224,66 +218,70 @@ export const GameSettingsPanel = () => {
   return (
     <Subscribable commandPrefix={"settings_game"} onMessage={updateSettings}>
       <BasePanel>
-        <Tabs.Root
-          defaultValue={"settings"}
+        <SettingsTabsRoot
+          defaultValue={"general"}
           lazyMount
-          size="md"
+          size="sm"
           variant="enclosed"
         >
-          <Tabs.List>
-            <Tabs.Trigger value="general">General Settings</Tabs.Trigger>
-            <Tabs.Trigger value="grid">Grid Settings</Tabs.Trigger>
-            <Tabs.Trigger value="character">Character Sheets</Tabs.Trigger>
+          <SettingsTabsList>
+            <Tabs.Trigger value="general">General</Tabs.Trigger>
+            <Tabs.Trigger value="grid">Grid</Tabs.Trigger>
+            <Tabs.Trigger value="character">Sheets</Tabs.Trigger>
             {isOwner && <Tabs.Trigger value="permissions">Permissions</Tabs.Trigger>}
             <Tabs.Trigger value="props">Properties</Tabs.Trigger>
             <Tabs.Trigger value="appearance">Appearance</Tabs.Trigger>
+            <Tabs.Trigger value="ai">AI</Tabs.Trigger>
             <Tabs.Trigger value="adv">Advanced</Tabs.Trigger>
-          </Tabs.List>
-          <Tabs.Content value="general">
+          </SettingsTabsList>
+          <SettingsTabContent value="general">
             <SettingsPanelWithPropertySettings
               dto={dto}
               entityName={"GameModel"}
               editableKeyLabelDict={editables}
               onSave={sendSettingsUpdate}
             />
-          </Tabs.Content>
-          <Tabs.Content value="grid">
+          </SettingsTabContent>
+          <SettingsTabContent value="grid">
             <SettingsPanelWithPropertySettings
               dto={dto}
               entityName={"GameModel"}
               editableKeyLabelDict={battleMapEditables}
             />
-          </Tabs.Content>
-          <Tabs.Content value="character">
+          </SettingsTabContent>
+          <SettingsTabContent value="character">
             <SettingsPanelWithPropertySettings
               dto={dto}
               entityName={"GameModel"}
               editableKeyLabelDict={characterSheetEditables}
             />
-          </Tabs.Content>
+          </SettingsTabContent>
           {isOwner && (
-            <Tabs.Content value="permissions">
+            <SettingsTabContent value="permissions">
               <SecuritySettingsPanel dto={dto} type="GameModel" />
-            </Tabs.Content>
+            </SettingsTabContent>
           )}
-          <Tabs.Content value="props">
+          <SettingsTabContent value="props">
             <PropertiesSettingsPanel
               gameId={gameData.id}
               dto={dto}
               type="GameModel"
             />
-          </Tabs.Content>
-          <Tabs.Content value="appearance">
+          </SettingsTabContent>
+          <SettingsTabContent value="appearance">
             <AppearanceSettings gameId={gameData.id} />
-          </Tabs.Content>
-          <Tabs.Content value="adv">
+          </SettingsTabContent>
+          <SettingsTabContent value="ai">
+            <AiSettingsTab forGm />
+          </SettingsTabContent>
+          <SettingsTabContent value="adv">
             <SettingsPanelWithPropertySettings
               dto={dto}
               entityName={"GameModel"}
               editableKeyLabelDict={advancedEditables}
             />
-          </Tabs.Content>
-        </Tabs.Root>
+          </SettingsTabContent>
+        </SettingsTabsRoot>
       </BasePanel>
     </Subscribable>
   );

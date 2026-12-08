@@ -1,14 +1,19 @@
 import { vi, describe, it, expect, beforeEach } from 'vitest';
-import { screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { renderWithProviders } from '../../../setupTests';
 
 // The playlists panel shows its playlists in a folder tree (tree entries labelled "Playlist").
 
-vi.mock('../../uiComponents/base/Subscribable', () => ({ default: () => null }));
+const { subscriptions } = vi.hoisted(() => ({ subscriptions: {} }));
+vi.mock('../../uiComponents/base/Subscribable', () => ({
+  default: ({ commandPrefix, onMessage }) => { subscriptions[commandPrefix] = onMessage; return null; },
+}));
 vi.mock('../../uiComponents/base/BasePanel', () => ({ BasePanel: ({ children }) => <div>{children}</div> }));
 vi.mock('../../uiComponents/base/Modals/InputModal', () => ({ default: () => null }));
 vi.mock('../settings/SettingsPanel', () => ({
-  default: ({ dto }) => <div data-testid="settings">Editing {dto?.name}</div>,
+  default: ({ dto, onSave }) => (
+    <div data-testid="settings">Editing {dto?.name}<button onClick={() => onSave({ hideTrackNames: true })}>hide names</button></div>
+  ),
 }));
 vi.mock('../../../contexts/PermissionsContext', () => ({ usePermissions: () => ({ canEditGame: true }) }));
 vi.mock('@hlorenzi/react-dockable', () => ({ useContentContext: () => ({ setTitle: vi.fn() }) }));
@@ -38,6 +43,7 @@ vi.mock('../../../helpers/transport', () => ({
 import ClientMediator from '../../../ClientMediator';
 import { ActiveWebHelper as WebHelper } from '../../../helpers/transport';
 import { PlaylistsPanel } from './PlaylistsPanel';
+import { describePlayback } from './NowPlaying';
 
 const treeRequests = () => WebHelper.get.mock.calls.filter(([url]) => url.startsWith('battlemap/getTree'));
 
@@ -50,6 +56,7 @@ describe('PlaylistsPanel folder tree', () => {
       if (cmd === 'GetCurrentPlayback') return [];
       if (cmd === 'AddPlaylist') return { status: 200, body: { id: 'p3' } };
       if (cmd === 'Play') return { status: 200, body: {} };
+      if (cmd === 'UpdatePlaylist') return { status: 200, body: 0 };
       return undefined;
     });
     WebHelper.get.mockImplementation((url, ok) => { if (url.startsWith('battlemap/getTree')) ok(tree); });
@@ -74,6 +81,13 @@ describe('PlaylistsPanel folder tree', () => {
     renderWithProviders(<PlaylistsPanel />);
     fireEvent.click(await screen.findByText('Tavern'));
     expect(await screen.findByTestId('settings')).toHaveTextContent('Editing Tavern');
+  });
+
+  it('saves hiding track names from players', async () => {
+    renderWithProviders(<PlaylistsPanel />);
+    fireEvent.click(await screen.findByText('Tavern'));
+    fireEvent.click(await screen.findByText('hide names'));
+    await waitFor(() => expect(ClientMediator.sendCommandAsync).toHaveBeenCalledWith('Playlist', 'UpdatePlaylist', expect.objectContaining({ Id: 'p2', HideTrackNames: true })));
   });
 
   it("a row's play button still plays the playlist", async () => {
@@ -108,5 +122,70 @@ describe('PlaylistsPanel folder tree', () => {
     fireEvent.pointerUp(slider);
 
     await waitFor(() => expect(ClientMediator.sendCommandAsync).toHaveBeenCalledWith('Playlist', 'SetVolume', { playlist: playlists[0], volume: 0.5 }));
+  });
+});
+
+describe('Now playing', () => {
+  const music = { id: 'p1', name: 'Battle drums', repeat: true, resources: [{ id: 'a', name: 'Alpha' }, { id: 'b', name: 'Beta' }, { id: 'c', name: 'Gamma' }] };
+  const state = { playlistId: 'p1', mode: 0, shuffle: false, repeat: true, trackOrder: ['a', 'b', 'c'], currentTrackIndex: 0, isPaused: false };
+  let current;
+  const now = () => screen.findByRole('region', { name: 'Now playing' });
+  const event = (command, data) => act(() => subscriptions.playlist({ command, data: { playlistId: 'p1', ...data } }));
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    current = [state];
+    ClientMediator.sendCommandAsync.mockImplementation(async (panel, cmd) => {
+      if (cmd === 'GetPlaylists') return [music];
+      if (cmd === 'GetCurrentPlayback') return current;
+      return { status: 200, body: {} };
+    });
+    WebHelper.get.mockImplementation((url, ok) => { if (url.startsWith('battlemap/getTree')) ok(tree); });
+  });
+
+  it('shows the current and next track, also of a playlist in a closed folder', async () => {
+    renderWithProviders(<PlaylistsPanel />);
+    const region = await now();
+    expect(within(region).getByText('Alpha')).toBeInTheDocument();
+    expect(within(region).getByText('Next: Beta')).toBeInTheDocument();
+  });
+
+  it('follows track changes, pausing and stopping', async () => {
+    renderWithProviders(<PlaylistsPanel />);
+    const region = await now();
+    event('playlist_track_change', { trackId: 'c', trackIndex: 2, trackOrder: ['a', 'b', 'c'] });
+    expect(within(region).getByText('Gamma')).toBeInTheDocument();
+    expect(within(region).getByText('Next: Alpha')).toBeInTheDocument();
+    event('playlist_pause');
+    expect(within(region).getByText('Battle drums (paused)')).toBeInTheDocument();
+    expect(within(region).getByText('Gamma')).toBeInTheDocument();
+    event('playlist_stop');
+    expect(screen.queryByRole('region', { name: 'Now playing' })).not.toBeInTheDocument();
+  });
+
+  it('skips forward and back from the track shown', async () => {
+    current = [{ ...state, currentTrackIndex: 1 }];
+    renderWithProviders(<PlaylistsPanel />);
+    const region = await now();
+    fireEvent.click(region.querySelector('[aria-label="Next track"]'));
+    await waitFor(() => expect(ClientMediator.sendCommandAsync).toHaveBeenCalledWith('Playlist', 'Next', { playlistId: 'p1', fromTrackIndex: 1 }));
+    fireEvent.click(region.querySelector('[aria-label="Previous track"]'));
+    await waitFor(() => expect(ClientMediator.sendCommandAsync).toHaveBeenCalledWith('Playlist', 'Previous', { playlistId: 'p1', fromTrackIndex: 1 }));
+  });
+
+  it('a concurrent playlist has nothing to skip', async () => {
+    current = [{ ...state, mode: 1 }];
+    renderWithProviders(<PlaylistsPanel />);
+    const region = await now();
+    expect(within(region).getByText('Alpha, Beta, Gamma')).toBeInTheDocument();
+    expect(region.querySelector('[aria-label="Next track"]')).toBeNull();
+  });
+
+  it('says what follows the last track', () => {
+    const last = { mode: 0, trackOrder: ['a', 'b', 'c'], index: 2 };
+    expect(describePlayback(music, { ...last, repeat: false, shuffle: false }).next).toBe('end of playlist');
+    expect(describePlayback(music, { ...last, repeat: true, shuffle: true }).next).toMatch(/random/);
+    expect(describePlayback(music, { ...last, repeat: true, shuffle: false }).next).toBe('Alpha');
   });
 });

@@ -4,6 +4,7 @@ import { CacheProvider, ClassNames } from "@emotion/react";
 import createCache from "@emotion/cache";
 import { ChakraProvider, defaultSystem, Menu, Portal } from "@chakra-ui/react";
 import { BrowserWindowPortal } from "./BrowserWindowPortal";
+import { toaster } from "../../ui/toaster";
 
 // A popped-out panel is rendered into a blank window, which gets the page's styles. In a
 // production build emotion (Chakra) writes its rules with insertRule, so its <style> tags
@@ -39,7 +40,7 @@ describe("BrowserWindowPortal", () => {
     expect(style.textContent).toBe("");
 
     const win = popupWindow();
-    render(<BrowserWindowPortal title="Dice">content</BrowserWindowPortal>);
+    render(<ChakraProvider value={defaultSystem}><BrowserWindowPortal title="Dice">content</BrowserWindowPortal></ChakraProvider>);
     await waitFor(() => expect(win.document.body.textContent).toContain("content"));
     expect(cssOf(win.document)).toContain(".from-insert-rule");
   });
@@ -49,11 +50,11 @@ describe("BrowserWindowPortal", () => {
     const appCache = createCache({ key: "app", speedy: true });
     const win = popupWindow();
     render(
-      <CacheProvider value={appCache}>
+      <ChakraProvider value={defaultSystem}><CacheProvider value={appCache}>
         <BrowserWindowPortal title="Dice">
           <ClassNames>{({ css }) => <div className={css({ outlineWidth: "7px" })}>styled</div>}</ClassNames>
         </BrowserWindowPortal>
-      </CacheProvider>,
+      </CacheProvider></ChakraProvider>,
     );
     await waitFor(() => expect(win.document.body.textContent).toContain("styled"));
     expect(cssOf(win.document)).toContain("outline-width: 7px");
@@ -86,5 +87,22 @@ describe("BrowserWindowPortal", () => {
 
     await waitFor(() => expect(win.document.body.textContent).toContain("Delete element"));
     expect(document.body.textContent).not.toContain("Delete element");
+  });
+
+  // A notice raised while the popped-out window is in front (e.g. a card was blocked) shows
+  // there too: the main window's Toaster is out of sight.
+  it("shows toasts in the popped-out window", async () => {
+    const win = popupWindow();
+    render(
+      <ChakraProvider value={defaultSystem}>
+        <BrowserWindowPortal title="Card">card</BrowserWindowPortal>
+      </ChakraProvider>,
+    );
+    await waitFor(() => expect(win.document.body.textContent).toContain("card"));
+
+    toaster.create({ title: "Blocked by the sandbox", type: "warning" });
+
+    await waitFor(() => expect(win.document.body.textContent).toContain("Blocked by the sandbox"));
+    toaster.dismiss();
   });
 });

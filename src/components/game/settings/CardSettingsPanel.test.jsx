@@ -1,5 +1,5 @@
 import { vi, describe, it, expect, beforeEach } from 'vitest';
-import { screen, act } from '@testing-library/react';
+import { screen, act, fireEvent, waitFor } from '@testing-library/react';
 import { renderWithProviders } from '../../../setupTests';
 import { CardSettingsPanel } from './CardSettingsPanel';
 import { tokenEditAction } from '../tokenEditing';
@@ -16,12 +16,12 @@ vi.mock('../../uiComponents/base/Subscribable', () => ({
 }));
 
 const { transport, settingsProps } = vi.hoisted(() => ({
-  transport: { Send: vi.fn(), get: vi.fn() },
+  transport: { Send: vi.fn(), get: vi.fn(), getAsync: vi.fn(), postAsync: vi.fn() },
   settingsProps: { latest: [] },
 }));
 vi.mock('../../../helpers/transport', () => ({
   ActiveTransportManager: { Send: transport.Send },
-  ActiveWebHelper: { get: transport.get, getAsync: vi.fn(), postAsync: vi.fn() },
+  ActiveWebHelper: { get: transport.get, getAsync: transport.getAsync, postAsync: transport.postAsync },
 }));
 
 vi.mock('@hlorenzi/react-dockable', () => ({
@@ -98,5 +98,110 @@ describe('CardSettingsPanel', () => {
 
     act(() => subscribableHandlers.card_update({ data: { id: 'card-1', name: 'Hobgoblin' } }));
     expect(screen.getByTestId('settings-name').textContent).toBe('Hobgoblin');
+  });
+
+  // ── Template tab ────────────────────────────────────────────────────────
+  // A card can be pointed at another template: e.g. imported from another game
+  // whose template wasn't found, or made from an addon's internal one; and its
+  // template copied onto it again after the template was edited.
+  describe('template tab', () => {
+    const templates = [
+      { id: 't-sheet', name: 'Imperium Maledictum', key: 'roll20compat_imperium', mainResource: 'res-sheet', additionalResources: ['res-js'] },
+      { id: 't-plain', name: 'Plain', key: null, mainResource: 'res-plain', additionalResources: [] },
+      { id: 't-internal', name: 'Roll20 Sheet (internal)', key: 'roll20compat_roll20sheet', isHidden: true, mainResource: 'res-int', additionalResources: [] },
+    ];
+    let cardProps;
+
+    beforeEach(() => {
+      transport.postAsync.mockReset();
+      cardProps = [{ id: 'p-link', name: 'template_id', value: 't-internal', parentId: 'card-1' }];
+      transport.getAsync.mockImplementation(async (url) => {
+        if (url.startsWith('materials/GetTemplatesFull')) return templates;
+        const parent = /parentIds=([^&]+)/.exec(url)[1];
+        const names = /names=([^&]+)/.exec(url)[1].split(',');
+        return parent === 'card-1' ? cardProps.filter((p) => names.includes(p.name)) : [];
+      });
+    });
+
+    const select = () => screen.findByLabelText('Template');
+    const options = async () => [...(await select()).querySelectorAll('option')].map((o) => o.textContent);
+
+    it("shows the card's template, and leaves hidden ones out unless it's the card's", async () => {
+      renderWithProviders(<CardSettingsPanel cardId="card-1" />);
+
+      expect((await select()).value).toBe('t-internal');
+      expect(await options()).toEqual(['Imperium Maledictum (roll20compat_imperium)', 'Plain', 'Roll20 Sheet (internal) (roll20compat_roll20sheet)']);
+    });
+
+    it("says so when the card's template isn't in this game", async () => {
+      cardProps = [{ id: 'p-link', name: 'template_id', value: 'gone', parentId: 'card-1' }];
+      renderWithProviders(<CardSettingsPanel cardId="card-1" />);
+
+      expect((await select()).value).toBe('gone');
+      expect((await options())[0]).toBe('(not found)');
+      expect(screen.getByText(/isn't in this game/)).toBeInTheDocument();
+    });
+
+    it('links the card to the picked template by id and key, then gives it its page', async () => {
+      renderWithProviders(<CardSettingsPanel cardId="card-1" />);
+      fireEvent.change(await select(), { target: { value: 't-sheet' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Use this template' }));
+
+      await waitFor(() => expect(transport.Send).toHaveBeenCalledWith(expect.objectContaining({ command: 'card_update' })));
+      expect(transport.postAsync).toHaveBeenCalledWith('properties/UpdateBulk', [expect.objectContaining({ id: 'p-link', name: 'template_id', value: 't-sheet' })]);
+      expect(transport.Send).toHaveBeenCalledWith({
+        command: 'property_add',
+        data: { name: 'template_key', value: 'roll20compat_imperium', parentId: 'card-1', EntityName: 'CardModel' },
+      });
+      const update = transport.Send.mock.calls.map(([c]) => c).find((c) => c.command === 'card_update');
+      expect(update.data).toMatchObject({ id: 'card-1', name: 'Goblin', mainResource: 'res-sheet', additionalResources: ['res-js'] });
+      // the link is in place before the page reloads
+      const order = transport.Send.mock.invocationCallOrder;
+      const keyAdd = transport.Send.mock.calls.findIndex(([c]) => c.command === 'property_add');
+      const cardUpdate = transport.Send.mock.calls.findIndex(([c]) => c.command === 'card_update');
+      expect(order[keyAdd]).toBeLessThan(order[cardUpdate]);
+      expect(transport.postAsync.mock.invocationCallOrder[0]).toBeLessThan(order[cardUpdate]);
+    });
+
+    it("a template without a key empties the card's old key and adds none", async () => {
+      cardProps.push({ id: 'p-key', name: 'template_key', value: 'roll20compat_roll20sheet', parentId: 'card-1' });
+      renderWithProviders(<CardSettingsPanel cardId="card-1" />);
+      fireEvent.change(await select(), { target: { value: 't-plain' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Use this template' }));
+
+      await waitFor(() => expect(transport.Send).toHaveBeenCalledWith(expect.objectContaining({ command: 'card_update' })));
+      expect(transport.postAsync).toHaveBeenCalledWith('properties/UpdateBulk', expect.arrayContaining([
+        expect.objectContaining({ name: 'template_id', value: 't-plain' }),
+        expect.objectContaining({ name: 'template_key', value: '' }),
+      ]));
+      expect(transport.Send).not.toHaveBeenCalledWith(expect.objectContaining({ command: 'property_add' }));
+    });
+
+    it('the button waits for another template to be picked', async () => {
+      renderWithProviders(<CardSettingsPanel cardId="card-1" />);
+      await select();
+      expect(screen.getByRole('button', { name: 'Use this template' })).toBeDisabled();
+    });
+
+    it("updates the card from its own template: its page again, the link unchanged", async () => {
+      cardProps = [{ id: 'p-link', name: 'template_id', value: 't-sheet', parentId: 'card-1' }];
+      renderWithProviders(<CardSettingsPanel cardId="card-1" />);
+      await select();
+      expect(screen.getByText(/Copies "Imperium Maledictum" onto this card again/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Update from template' }));
+
+      await waitFor(() => expect(transport.Send).toHaveBeenCalledWith(expect.objectContaining({ command: 'card_update' })));
+      const update = transport.Send.mock.calls.map(([c]) => c).find((c) => c.command === 'card_update');
+      expect(update.data).toMatchObject({ id: 'card-1', mainResource: 'res-sheet', additionalResources: ['res-js'] });
+      expect(transport.postAsync).not.toHaveBeenCalled();
+    });
+
+    it("can't update from a template that isn't in this game, and says why", async () => {
+      cardProps = [{ id: 'p-link', name: 'template_id', value: 'gone', parentId: 'card-1' }];
+      renderWithProviders(<CardSettingsPanel cardId="card-1" />);
+      await select();
+      expect(screen.getByRole('button', { name: 'Update from template' })).toBeDisabled();
+      expect(screen.getByText(/no template in this game to update from/)).toBeInTheDocument();
+    });
   });
 });

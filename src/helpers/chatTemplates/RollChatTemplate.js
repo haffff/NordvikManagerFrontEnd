@@ -60,6 +60,18 @@ const DieChip = ({ result, diceValue, index, kept = true, exploded = false, succ
   );
 };
 
+// ── DieLabel ──────────────────────────────────────────────────────────────────
+// Which dice were rolled ("2d6", "4dF" for Fudge dice), from any die of the term.
+const dieName = (die) => {
+  const sides = die?.diceValue === 0 ? "F" : die?.diceValue;
+  return sides === undefined || sides === null ? null : `${die.times || 1}d${sides}`;
+};
+
+const DieLabel = ({ die }) => {
+  const name = dieName(die);
+  return name && <Text as="span" fontSize="11px" color={CLR_MUTED}>{name}</Text>;
+};
+
 // ── buildFormulaElements ──────────────────────────────────────────────────────
 const buildFormulaElements = (rolled, dices) => {
   // Tokenise into: dice placeholders {N}, numeric literals, and operators.
@@ -75,6 +87,7 @@ const buildFormulaElements = (rolled, dices) => {
 
       if (matched.length === 1) {
         elements.push(
+          <DieLabel key={`l${pi}`} die={matched[0]} />,
           <DieChip
             key={`p${pi}`}
             result={matched[0].result}
@@ -89,6 +102,7 @@ const buildFormulaElements = (rolled, dices) => {
         // Multiple dice for the same placeholder — wrap in parens
         elements.push(
           <Flex key={`p${pi}`} display="inline-flex" alignItems="center" gap="2px">
+            <DieLabel die={matched[0]} />
             <Text fontSize="12px" color={CLR_MUTED}>(</Text>
             {matched.map((d, di) => (
               <React.Fragment key={di}>

@@ -285,6 +285,26 @@ describe('CardPanel, blocked addresses', () => {
 // The report comes from the card's frame, so the card's own code can send one too: only a
 // real origin and a CSP directive are taken, and only so many per card, so a card can't put
 // its own text in front of the GM or flood them.
+// A block also goes to the game's event log, once: the server logs what the GM can't see
+// (players' screens, popped-out windows).
+describe('CardPanel, blocked reports for the event log', () => {
+  it('sends a new block to the server once', async () => {
+    const { resetBlocked } = await import('../../../helpers/addonNetworkLog');
+    const { ActiveTransportManager } = await import('../../../helpers/transport');
+    resetBlocked();
+    ActiveTransportManager.Send.mockClear();
+    const card = await openCard();
+    card.hostReady();
+
+    card.fromFrame({ type: 'CARD_BLOCKED', directive: 'img-src', origin: 'https://s3.amazonaws.com' });
+    card.fromFrame({ type: 'CARD_BLOCKED', directive: 'img-src', origin: 'https://s3.amazonaws.com' });
+
+    await waitFor(() => expect(ActiveTransportManager.Send).toHaveBeenCalledWith(
+      { command: 'sandbox_blocked', data: { cardId: 'card-1', origin: 'https://s3.amazonaws.com', directive: 'img-src' } }));
+    expect(ActiveTransportManager.Send.mock.calls.filter(([c]) => c.command === 'sandbox_blocked')).toHaveLength(1);
+  });
+});
+
 describe('CardPanel, blocked reports the card could fake', () => {
   it('takes only an origin and a known directive', async () => {
     const { getBlocked, resetBlocked } = await import('../../../helpers/addonNetworkLog');

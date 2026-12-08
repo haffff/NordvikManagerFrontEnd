@@ -80,12 +80,12 @@ describe('MapSettingsPanel — token elements', () => {
     maskGroups = [{ maskGroup: 'hp', label: 'HP bar' }];
   });
 
-  it('has its own Token Elements tab, so the Settings tab stays short', async () => {
+  it('has its own Tokens tab, so the Settings tab stays short', async () => {
     renderWithProviders(<MapSettingsPanel map={{ id: 'map-1', name: 'Map One' }} />);
 
     expect(screen.getByTestId('settings-name').dataset.keys).not.toContain('mask_');
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Token Elements' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Tokens' }));
     const masks = await screen.findByTestId('mask-settings');
     expect(masks.dataset.keys).toBe('mask_hp_mode');
   });
@@ -94,7 +94,7 @@ describe('MapSettingsPanel — token elements', () => {
     maskGroups = [];
     renderWithProviders(<MapSettingsPanel map={{ id: 'map-1', name: 'Map One' }} />);
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Token Elements' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Tokens' }));
     expect(await screen.findByText(/No token on this map/)).toBeInTheDocument();
   });
 });

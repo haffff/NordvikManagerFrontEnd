@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Tabs } from "@chakra-ui/react";
+import { SettingsTabContent, SettingsTabsList, SettingsTabsRoot } from "./SettingsLayout";
 import { ActiveTransportManager as WebSocketManagerInstance, ActiveWebHelper as WebHelper } from "../../../helpers/transport";
 import SettingsPanel from "./SettingsPanel";
 import CommandFactory from "../../BattleMap/Factories/CommandFactory";
@@ -235,7 +236,7 @@ export const ElementSettingsPanel = ({ dto, battlemapId }) => {
 
   // Overrides for this one token; "Not set" uses the map's own setting.
   const maskEditables = React.useMemo(
-    () => maskSettingFields(maskableGroups, { category: "Override", notSetMeans: "this map's setting (see the map's Token Elements tab)" }),
+    () => maskSettingFields(maskableGroups, { category: "Override", notSetMeans: "this map's setting (see the map's Tokens tab)" }),
     [maskableGroups]
   );
 
@@ -312,7 +313,7 @@ export const ElementSettingsPanel = ({ dto, battlemapId }) => {
     // directly, instead of dto.toJSON() like the initial useState above does,
     // fed jsoneditor-react's <Editor> a circular value and blew the stack
     // ("Maximum call stack size exceeded") the next time a live update landed
-    // while the Direct Edit tab was open.
+    // while the Direct edit tab was open.
     setDirectValue({ ...dto.toJSON(), ...event.data, id: undefined });
     setDirectRevision((r) => r + 1);
 
@@ -327,40 +328,38 @@ export const ElementSettingsPanel = ({ dto, battlemapId }) => {
 
   return (
     <Subscribable commandPrefix={"element"} onMessage={updateSettings}>
-      <Tabs.Root defaultValue={"settings"} lazyMount marginTop={3} size="md" variant="enclosed">
-        <Tabs.List>
+      <SettingsTabsRoot defaultValue={"settings"} lazyMount marginTop={3} size="sm" variant="enclosed">
+        <SettingsTabsList>
           <Tabs.Trigger value="settings">Settings</Tabs.Trigger>
           <Tabs.Trigger value="permissions">Permissions</Tabs.Trigger>
           <Tabs.Trigger value="props">Properties</Tabs.Trigger>
           {maskableGroups.length > 0 && <Tabs.Trigger value="token">Token</Tabs.Trigger>}
-          <Tabs.Trigger value="direct" color={"darkgray"}>
-            Direct Edit
-          </Tabs.Trigger>
-        </Tabs.List>
-        <Tabs.Content value="settings">
+          <Tabs.Trigger value="direct" color={"darkgray"}>Direct edit</Tabs.Trigger>
+        </SettingsTabsList>
+        <SettingsTabContent value="settings">
           <SettingsPanel
             dto={dto}
             editableKeyLabelDict={JsonProperties()}
             onSave={sendSettingsUpdate}
             showSearch={true}
           />
-        </Tabs.Content>
-        <Tabs.Content value="permissions">
+        </SettingsTabContent>
+        <SettingsTabContent value="permissions">
           <SecuritySettingsPanel dto={dto} type="ElementModel" />
-        </Tabs.Content>
-        <Tabs.Content value="props">
+        </SettingsTabContent>
+        <SettingsTabContent value="props">
           <PropertiesSettingsPanel dto={dto} type="ElementModel" />
-        </Tabs.Content>
+        </SettingsTabContent>
         {maskableGroups.length > 0 && (
-          <Tabs.Content value="token">
+          <SettingsTabContent value="token">
             <SettingsPanel
               dto={maskDto}
               editableKeyLabelDict={maskEditables}
               onSave={saveMaskSettings}
             />
-          </Tabs.Content>
+          </SettingsTabContent>
         )}
-        <Tabs.Content value="direct">
+        <SettingsTabContent value="direct">
             <JsonEditor
               key={directRevision}
               value={directValue}
@@ -372,8 +371,8 @@ export const ElementSettingsPanel = ({ dto, battlemapId }) => {
                 onClick={() => sendSettingsUpdate(directValue)}
               />
             </DButtonHorizontalContainer>
-        </Tabs.Content>
-      </Tabs.Root>
+        </SettingsTabContent>
+      </SettingsTabsRoot>
     </Subscribable>
   );
 };

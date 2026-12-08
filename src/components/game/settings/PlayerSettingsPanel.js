@@ -13,9 +13,13 @@ import UiModeSettings from "./UiModeSettings";
 import AudioVolumeSettings from "./AudioVolumeSettings";
 import { Tabs } from "@chakra-ui/react";
 import { BasePanel } from "../../uiComponents/base/BasePanel";
+import AiSettingsTab from "./AiSettingsTab";
+import { hiddenForYou, useMcpAccess } from "./useMcpAccess";
 
 export const PlayerSettingsPanel = ({ player }) => {
   const [playerData, setPlayerData] = React.useState();
+  // The server lets only GMs connect AI apps: a player has no AI tab.
+  const mcpAccess = useMcpAccess();
 
   const playerDataRef = React.useRef(playerData);
   playerDataRef.current = playerData;
@@ -94,6 +98,7 @@ export const PlayerSettingsPanel = ({ player }) => {
           <Tabs.List>
             <Tabs.Trigger value="player">Player</Tabs.Trigger>
             {isCurrentPlayer && <Tabs.Trigger value="browser">This browser</Tabs.Trigger>}
+            {isCurrentPlayer && !hiddenForYou(mcpAccess) && <Tabs.Trigger value="ai">AI</Tabs.Trigger>}
           </Tabs.List>
           <Tabs.Content value="player" flex="1" minHeight={0}>
             <SettingsPanel
@@ -109,6 +114,12 @@ export const PlayerSettingsPanel = ({ player }) => {
               <AudioVolumeSettings />
               <ResourceCacheSettings />
               <UiModeSettings />
+            </Tabs.Content>
+          )}
+          {/* Your own AI app acts as you: only in your own settings. */}
+          {isCurrentPlayer && !hiddenForYou(mcpAccess) && (
+            <Tabs.Content value="ai" flex="1" minHeight={0}>
+              <AiSettingsTab />
             </Tabs.Content>
           )}
         </Tabs.Root>

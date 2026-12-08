@@ -1,6 +1,7 @@
 import * as React from "react";
 import * as Dockable from "@hlorenzi/react-dockable";
 import { Tabs, Text } from "@chakra-ui/react";
+import { SettingsTabContent, SettingsTabsList, SettingsTabsRoot } from "./SettingsLayout";
 import CommandFactory from "../../BattleMap/Factories/CommandFactory";
 import { ActiveTransportManager as WebSocketManagerInstance } from "../../../helpers/transport";
 import Subscribable from "../../uiComponents/base/Subscribable";
@@ -187,22 +188,22 @@ export const MapSettingsPanel = ({ map }) => {
   return (
     <Subscribable commandPrefix={"settings_map"} onMessage={updateSettings}>
       <BasePanel>
-        <Tabs.Root defaultValue={"settings"} size="md" variant="enclosed">
-          <Tabs.List>
+        <SettingsTabsRoot defaultValue={"settings"} size="sm" variant="enclosed">
+          <SettingsTabsList>
             <Tabs.Trigger value="settings">Settings</Tabs.Trigger>
-            <Tabs.Trigger value="tokenElements">Token Elements</Tabs.Trigger>
+            <Tabs.Trigger value="tokenElements">Tokens</Tabs.Trigger>
             <Tabs.Trigger value="permissions">Permissions</Tabs.Trigger>
             <Tabs.Trigger value="props">Properties</Tabs.Trigger>
-          </Tabs.List>
-          <Tabs.Content value="settings">
+          </SettingsTabsList>
+          <SettingsTabContent value="settings">
             <SettingsPanelWithPropertySettings
               entityName={"MapModel"}
               dto={mapDto}
               editableKeyLabelDict={editables}
               onSave={sendSettingsUpdate}
             />
-          </Tabs.Content>
-          <Tabs.Content value="tokenElements">
+          </SettingsTabContent>
+          <SettingsTabContent value="tokenElements">
             {/* Gated on maskGroups being resolved — the rows must already be in
                 editableKeyLabelDict the FIRST time this mounts, since
                 SettingsPanelWithPropertySettings only fetches property values once,
@@ -222,14 +223,14 @@ export const MapSettingsPanel = ({ map }) => {
                 onSave={() => {}}
               />
             )}
-          </Tabs.Content>
-          <Tabs.Content value="permissions">
+          </SettingsTabContent>
+          <SettingsTabContent value="permissions">
             <SecuritySettingsPanel dto={mapDto} type="MapModel" />
-          </Tabs.Content>
-          <Tabs.Content value="props">
+          </SettingsTabContent>
+          <SettingsTabContent value="props">
             <PropertiesSettingsPanel dto={mapDto} type="MapModel" />
-          </Tabs.Content>
-        </Tabs.Root>
+          </SettingsTabContent>
+        </SettingsTabsRoot>
       </BasePanel>
     </Subscribable>
   );

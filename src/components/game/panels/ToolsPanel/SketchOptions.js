@@ -1,20 +1,19 @@
-import { Flex, Input, Stack, Text } from "@chakra-ui/react";
+import { Input } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
 import DListItemButton from "../../../uiComponents/base/List/ListItemDetails/DListItemButton";
-import DListItemToggleButton from "../../../uiComponents/base/List/ListItemDetails/DListItemToggleButton";
-import { IoMdClose } from "@react-icons/all-files/io/IoMdClose";
-import { FaEye } from "@react-icons/all-files/fa/FaEye";
 import { FaTrash } from "@react-icons/all-files/fa/FaTrash";
 import { FaUndo } from "@react-icons/all-files/fa/FaUndo";
 import { FaUsersSlash } from "../../../uiComponents/icons/extraIcons";
 import ClientMediator from "../../../../ClientMediator";
-import { MdBrush } from "@react-icons/all-files/md/MdBrush";
-import { MdLineWeight } from "@react-icons/all-files/md/MdLineWeight";
+import { Switch } from "../../../ui/switch";
+import { rememberDrawToolSetting } from "../../../BattleMap/drawToolSettings";
 import { DColorPicker } from "../../../uiComponents/settingsComponents/ColorPicker";
+import { OptionRow, ToolOptions } from "./ToolOptionsLayout";
 
 /**
  * Options of Tools → Sketch: freehand marks anyone can draw, shown to the others but
- * never saved — a reload, or joining later, starts with none.
+ * never saved — a reload, or joining later, starts with none. Remembered in this browser
+ * (drawToolSettings "Sketch"); the Tools panel starts the tool from it.
  */
 export const SketchOptions = ({ battleMapId }) => {
   const [color, setColor] = useState("rgba(0,0,0,1)");
@@ -39,69 +38,46 @@ export const SketchOptions = ({ battleMapId }) => {
   const updateBrush = (name, value) => {
     const brush = send("GetBrush");
     if (brush) brush[name] = value;
+    rememberDrawToolSetting("Sketch", name, value);
   };
 
   return (
-    <Flex gap={"10px"} direction={"row"} title="Sketches are shown to everyone on this map but never saved: a reload, or joining later, starts without them.">
-      <Stack alignItems={"center"}>
-        <Text>
-          <MdBrush />
-        </Text>
-        <DColorPicker
-          minimal={true}
+    <ToolOptions className="nm_sketchOptions" onExit={() => send("SetFreeDrawMode", { enabled: false })}
+      actions={
+        <>
+          <DListItemButton label={"Undo"} icon={FaUndo} variant={"elevated"} onClick={() => send("UndoSketch")} />
+          <DListItemButton label={"Clean"} icon={FaTrash} color={"red"} variant={"elevated"} onClick={() => send("CleanSketches")} />
+          {isOwner && (
+            <DListItemButton label={"Clear everyone's"} icon={FaUsersSlash} color={"red"} variant={"elevated"}
+              onClick={() => send("CleanSketches", { everyone: true })} />
+          )}
+        </>
+      }>
+      <OptionRow label="Colour" help="Sketches are shown to everyone on this map but never saved: a reload, or joining later, starts without them.">
+        <DColorPicker minimal initColor={color}
           onValueChange={(value) => {
             updateBrush("color", value);
             setColor(value);
-          }}
-          initColor={color}
-        />
-      </Stack>
-      <Stack alignItems={"center"}>
-        <Text>
-          <MdLineWeight />
-        </Text>
-        <Input
-          boxSize={"40px"}
-          value={width}
+          }} />
+      </OptionRow>
+      <OptionRow label="Width">
+        <Input size="xs" width="56px" aria-label="Sketch width" value={width}
           onChange={(e) => {
-            if (isNaN(e.target.value) || e.target.value < 0) {
-              return;
-            }
-            updateBrush("width", Number(e.target.value));
             setWidth(e.target.value);
-          }}
-        />
-      </Stack>
-      <DListItemToggleButton
-        isToggled={visibleToOthers}
-        selectedColor={"gold"}
-        selectedBgColor={"rgba(50,50,50,0.5)"}
-        onClick={() => {
-          const options = send("GetSketchOptions");
-          if (options) options.visibleToOthers = !visibleToOthers;
-          setVisibleToOthers(!visibleToOthers);
-        }}
-        label={"Visible to others"}
-        icon={FaEye}
-      />
-      <DListItemButton label={"Undo"} icon={FaUndo} variant={"elevated"} onClick={() => send("UndoSketch")} />
-      <DListItemButton label={"Clean"} icon={FaTrash} color={"red"} variant={"elevated"} onClick={() => send("CleanSketches")} />
-      {isOwner && (
-        <DListItemButton
-          label={"Clear everyone's"}
-          icon={FaUsersSlash}
-          color={"red"}
-          variant={"elevated"}
-          onClick={() => send("CleanSketches", { everyone: true })}
-        />
-      )}
-      <DListItemButton
-        label={"Exit"}
-        icon={IoMdClose}
-        color={"red"}
-        variant={"elevated"}
-        onClick={() => send("SetFreeDrawMode", { enabled: false })}
-      />
-    </Flex>
+            const value = Number(e.target.value);
+            if (e.target.value === "" || !Number.isFinite(value) || value <= 0 || value > 100) return;
+            updateBrush("width", value);
+          }} />
+      </OptionRow>
+      <OptionRow label="Visible to others">
+        <Switch size="sm" checked={visibleToOthers} inputProps={{ "aria-label": "Visible to others" }}
+          onCheckedChange={(e) => {
+            const options = send("GetSketchOptions");
+            if (options) options.visibleToOthers = e.checked;
+            rememberDrawToolSetting("Sketch", "visibleToOthers", e.checked);
+            setVisibleToOthers(e.checked);
+          }} />
+      </OptionRow>
+    </ToolOptions>
   );
 };

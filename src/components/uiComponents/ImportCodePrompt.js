@@ -11,31 +11,49 @@ import {
 // the Toaster.
 
 let show = null;
+let asked = 0;
 
 /** Resolves true to import the code, false not to; false when no prompt is mounted. */
 export function askImportCode(inspection) {
   return new Promise((resolve) => {
     if (!show) resolve(false);
-    else show({ inspection, resolve });
+    else show({ inspection, resolve, id: ++asked });
   });
 }
 
 export const ImportCodePrompt = () => {
   const [request, setRequest] = React.useState(null);
+  const current = React.useRef(null);
+  // The last question's id, kept once it's answered so its dialog closes (animated) in place.
+  const lastId = React.useRef(0);
 
   React.useEffect(() => {
-    show = setRequest;
-    return () => { show = null; };
+    show = (next) => {
+      // A new question while one waits: the waiting one is declined, never left hanging.
+      current.current?.resolve(false);
+      current.current = next;
+      setRequest(next);
+    };
+    return () => {
+      show = null;
+      current.current?.resolve(false);
+      current.current = null;
+    };
   }, []);
+  if (request) lastId.current = request.id;
 
   const answer = (value) => {
-    request?.resolve(value);
+    if (!request || current.current !== request) return;
+    current.current = null;
+    request.resolve(value);
     setRequest(null);
   };
 
   const inspection = request?.inspection;
   return (
-    <DialogRoot role="alertdialog" open={Boolean(request)} onOpenChange={(e) => { if (!e.open && request) answer(false); }}>
+    // Each question gets its own dialog (key): one asked while the last is still closing
+    // was otherwise lost, the dialog staying closed and the import waiting for ever.
+    <DialogRoot key={lastId.current} role="alertdialog" open={Boolean(request)} onOpenChange={(e) => { if (!e.open && request) answer(false); }}>
       <DialogContent maxW="md">
         <DialogHeader>
           <DialogTitle>Import code from another server?</DialogTitle>

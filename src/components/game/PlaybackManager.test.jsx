@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 
 // PlaybackManager renders no visible DOM of its own — it just mounts three
 // <Subscribable> elements. Capture each one's onMessage callback (keyed by
@@ -53,7 +53,10 @@ const { resync } = vi.hoisted(() => ({ resync: { run: null } }));
 vi.mock('../../helpers/resync', () => ({ useResync: (fn) => { resync.run = fn; } }));
 
 import { PlaybackManager } from './PlaybackManager';
+import { useNowPlaying } from '../../helpers/nowPlaying';
 import { playingSounds } from '../../helpers/playingSounds';
+
+const NowPlayingProbe = () => <span data-probe>{JSON.stringify(useNowPlaying())}</span>;
 
 // Minimal controllable stand-in for the DOM Audio element — jsdom doesn't implement
 // real media playback. Tracks every instance created so tests can assert on how many
@@ -677,5 +680,50 @@ describe('PlaybackManager — catching up after a reconnect', () => {
     expect(getMaterialAsyncMock).toHaveBeenCalledWith('t2');
     const t9 = FakeAudio.instances[1];
     expect(t9.paused).toBe(true);
+  });
+});
+
+describe('PlaybackManager — what is playing', () => {
+  beforeEach(() => { FakeAudio.instances = []; vi.stubGlobal('Audio', FakeAudio); getAsyncMock.mockResolvedValue([]); getMaterialAsyncMock.mockResolvedValue(new Blob(['x'])); });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is kept through play, track change, pause, resume and stop', () => {
+    render(<><PlaybackManager /><NowPlayingProbe /></>);
+    const probe = () => document.querySelector('[data-probe]').textContent;
+    const send = (command, data) => act(() => subscriptions.playlist({ command, data: { playlistId: 'np', ...data } }));
+    send('playlist_play', { mode: 0, trackOrder: ['t1', 't2'], currentTrackIndex: 0, nowPlaying: ['One'] });
+    expect(probe()).toBe('["One"]');
+    send('playlist_track_change', { trackId: 't2', trackIndex: 1, trackOrder: ['t1', 't2'], nowPlaying: ['Two'] });
+    expect(probe()).toBe('["Two"]');
+    send('playlist_now_playing', { nowPlaying: [] }); // the GM hid the names
+    expect(probe()).toBe('[]');
+    send('playlist_pause');
+    expect(probe()).toBe('null');
+    send('playlist_now_playing', { nowPlaying: ['Two'] }); // paused: nothing is heard
+    expect(probe()).toBe('null');
+    send('playlist_play', { mode: 0, nowPlaying: ['Two'] });
+    expect(probe()).toBe('["Two"]');
+    send('playlist_stop');
+    expect(probe()).toBe('null');
+  });
+});
+
+describe('PlaybackManager — skipped while paused, joined during the pause', () => {
+  beforeEach(() => { FakeAudio.instances = []; vi.stubGlobal('Audio', FakeAudio); getAsyncMock.mockResolvedValue([]); getMaterialAsyncMock.mockResolvedValue(new Blob(['x'])); });
+  afterEach(() => vi.unstubAllGlobals());
+  const change = { playlistId: 'late', trackId: 't2', trackIndex: 1, trackOrder: ['t1', 't2'], currentTrackStartedAtUtc: new Date().toISOString() };
+
+  it('starts the new track', () => {
+    render(<PlaybackManager />);
+    subscriptions.playlist({ command: 'playlist_track_change', data: { ...change, volume: 0.5, trackVolumes: {}, repeat: true } });
+    expect(FakeAudio.instances).toHaveLength(1);
+    FakeAudio.instances[0].fireEnded();
+    expect(postAsyncMock).toHaveBeenCalledWith('Playlist/AdvanceTrack', { PlaylistId: 'late', FromTrackIndex: 1 });
+  });
+
+  it("does nothing when the server doesn't send the volume", () => {
+    render(<PlaybackManager />);
+    subscriptions.playlist({ command: 'playlist_track_change', data: change });
+    expect(FakeAudio.instances).toHaveLength(0);
   });
 });

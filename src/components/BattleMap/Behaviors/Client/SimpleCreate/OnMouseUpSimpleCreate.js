@@ -1,9 +1,16 @@
-import { ActiveTransportManager as WebSocketManagerInstance } from "../../../../../helpers/transport";
+import { sendAdd } from "../../../Helpers/mapUndo";
 import DTOConverter from "../../../DTOConverter";
 import { MIN_BOX, MIN_RADIUS, sizingKind } from "./sizing";
+import { clearSizeReadout } from "./sizeReadout";
+import { startTextEditing } from "./textCreate";
 
 export class OnMouseUpSimpleCreateClientBehavior {
   Handle(opt, canvas, map, battleMapId) {
+    // A drawing Alt drew over (OnMouseDownBeforeSimpleCreate) is grabbable again.
+    if (canvas.simpleCreateAltTarget) {
+      canvas.simpleCreateAltTarget.selectable = true;
+      canvas.simpleCreateAltTarget = null;
+    }
     if (
       canvas.simpleCreateMode &&
       canvas.simpleCreateElement &&
@@ -11,6 +18,17 @@ export class OnMouseUpSimpleCreateClientBehavior {
     ) {
       let element = canvas.previewObject;
       const kind = sizingKind(canvas.withSizing);
+
+      // A text is typed where it was placed, and saved once typed (textCreate.js).
+      if (kind === "fontSize") {
+        canvas.previewObject = null;
+        canvas.previewSpawning = false;
+        canvas.previewAnchorX = null;
+        canvas.previewAnchorY = null;
+        clearSizeReadout(canvas);
+        startTextEditing(canvas, element);
+        return;
+      }
 
       let keep = true;
       if (kind === "box") {
@@ -30,15 +48,13 @@ export class OnMouseUpSimpleCreateClientBehavior {
 
       if (keep) {
         let dto = DTOConverter.ConvertToDTO(element);
-        WebSocketManagerInstance.Send({
-          command: "element_add",
-          data: dto,
-        });
+        sendAdd(dto, { mapId: dto.mapId ?? map?.id });
       } else {
         console.debug('[SimpleCreate] shape too small, discarded');
       }
 
       canvas.remove(element);
+      clearSizeReadout(canvas);
       canvas.previewObject = null;
       canvas.previewSpawning = false;
       canvas.previewAnchorX = null;

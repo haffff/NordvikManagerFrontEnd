@@ -4,6 +4,7 @@ import uploadMaterials from '../../../helpers/uploadMaterials';
 import CommandFactory from '../Factories/CommandFactory';
 import { ActiveTransportManager as WebSocketManagerInstance } from '../../../helpers/transport';
 import ClientMediator from '../../../ClientMediator';
+import { sendAdd } from '../Helpers/mapUndo';
 import { takeDroppedExports } from '../../../helpers/droppedExports';
 import { askImportDropped, reportImportFailed } from '../../uiComponents/ImportDropPrompt';
 import { askImportCode } from '../../uiComponents/ImportCodePrompt';
@@ -49,8 +50,7 @@ export default function createHandleDrop({ editor, mapRef, battleMapObjectRef, b
                 obj.top = coords.y;
                 obj.resourceId = dragObj.id;
                 obj.resourceKey = dragObj.key;
-                const cmd = CommandFactory.CreateAddCommand({ object: JSON.stringify(obj), properties: [], mapId: map?.id, layer: editor.canvas.selectedLayer });
-                WebSocketManagerInstance.Send(cmd);
+                sendAdd({ object: JSON.stringify(obj), properties: [], mapId: map?.id, layer: editor.canvas.selectedLayer });
               });
           }
 
@@ -91,8 +91,7 @@ export default function createHandleDrop({ editor, mapRef, battleMapObjectRef, b
             obj.top = coords.y + 10 * i;
             obj.resourceId = result.id;
             obj.resourceKey = result.key;
-            const cmd = CommandFactory.CreateAddCommand({ object: JSON.stringify(obj), properties: [], mapId: map?.id, layer: editor.canvas.selectedLayer });
-            WebSocketManagerInstance.Send(cmd);
+            sendAdd({ object: JSON.stringify(obj), properties: [], mapId: map?.id, layer: editor.canvas.selectedLayer });
           });
         },
       }));

@@ -39,6 +39,7 @@ import { ENTITY_TYPES, PERM } from '../../BattleMap/Helpers/permissionBits';
 import LookupPanel from './Addons/LookupPanel';
 import DTreeListItem from '../../uiComponents/base/List/DTreeListItem';
 import { toaster } from '../../ui/toaster';
+import { Checkbox } from '../../ui/checkbox';
 import ResourceImage from '../../uiComponents/ResourceImage';
 import { Tooltip } from '../../ui/tooltip';
 import {
@@ -82,6 +83,10 @@ const LinkBrowserModal = ({ open, onClose, onLinked, parentFolder }) => {
     const [busy, setBusy] = React.useState(false);
     const [linking, setLinking] = React.useState(false);
     const linkingOperationIdRef = React.useRef(null);
+    // Ticked files, path → entry. Kept while browsing other folders, dropped on reopening.
+    const [selected, setSelected] = React.useState(() => new Map());
+    // Goes up whenever the dialog opens or closes: a run of links started before that stops.
+    const sessionRef = React.useRef(0);
 
     const load = React.useCallback((path) => {
         setLoading(true);
@@ -96,7 +101,8 @@ const LinkBrowserModal = ({ open, onClose, onLinked, parentFolder }) => {
     }, []);
 
     React.useEffect(() => {
-        if (open) { setCurrentPath(null); load(null); }
+        sessionRef.current += 1;
+        if (open) { setCurrentPath(null); setSelected(new Map()); load(null); }
     }, [open, load]);
 
     const navigateInto = (entry) => { setCurrentPath(entry.fullPath); load(entry.fullPath); };
@@ -111,20 +117,54 @@ const LinkBrowserModal = ({ open, onClose, onLinked, parentFolder }) => {
         load(parent);
     };
 
-    const linkFile = async (entry) => {
+    // One after another, so they land in the folder in this order. Files that fail stay
+    // ticked, to try again.
+    const linkFiles = async (files) => {
+        const session = sessionRef.current;
+        const failed = [];
+        let linked = 0;
+        let reason;
         setBusy(true);
-        const { status, body } = await WebHelper.postAsync("Materials/LinkResource", {
-            Name: entry.name,
-            LocalPath: entry.fullPath,
-            ParentFolder: parentFolder ?? null,
-        });
-        setBusy(false);
-        if (status < 200 || status >= 300) {
-            toaster.create({ title: "Failed to link file", description: body?.error, type: "error", duration: 5000 });
-            return;
+        for (const entry of files) {
+            if (sessionRef.current !== session) break;
+            try {
+                const { status, body } = await WebHelper.postAsync("Materials/LinkResource", {
+                    Name: entry.name,
+                    LocalPath: entry.fullPath,
+                    ParentFolder: parentFolder ?? null,
+                });
+                if (status >= 200 && status < 300) { linked += 1; continue; }
+                reason ??= body?.error;
+            } catch (e) {
+                console.error("LinkBrowserModal: link failed", e);
+                reason ??= e?.message;
+            }
+            failed.push(entry);
         }
-        onLinked();
+        setBusy(false);
+
+        const current = sessionRef.current === session;
+        if (failed.length) {
+            toaster.create({
+                title: files.length === 1 ? "Failed to link file" : `Failed to link ${failed.length} of ${files.length} files`,
+                description: [failed.map((x) => x.name).join(", "), reason].filter(Boolean).join(": "),
+                type: "error",
+                duration: 5000,
+            });
+            if (current) setSelected(new Map(failed.map((x) => [x.fullPath, x])));
+        }
+        if (linked) onLinked({ keepOpen: !current || failed.length > 0 });
     };
+
+    const files = entries.filter((x) => !x.isDirectory);
+    const tickedHere = files.filter((x) => selected.has(x.fullPath)).length;
+    const setTicked = (list, ticked) => setSelected((prev) => {
+        const next = new Map(prev);
+        for (const x of list) {
+            if (ticked) next.set(x.fullPath, x); else next.delete(x.fullPath);
+        }
+        return next;
+    });
 
     const linkCurrentFolder = async () => {
         if (!currentPath) return;
@@ -187,8 +227,27 @@ const LinkBrowserModal = ({ open, onClose, onLinked, parentFolder }) => {
                         <Flex justify="center" py={4}><Spinner size="sm" /></Flex>
                     ) : (
                         <Box maxH="360px" overflowY="auto">
+                            {files.length > 0 && (
+                                <Checkbox
+                                    size="sm" px={2} py={1}
+                                    checked={tickedHere === files.length ? true : tickedHere > 0 ? "indeterminate" : false}
+                                    onCheckedChange={() => setTicked(files, tickedHere !== files.length)}
+                                    disabled={busy || linking}
+                                >
+                                    Select all files here
+                                </Checkbox>
+                            )}
                             {entries.map((entry) => (
                                 <Flex key={entry.fullPath} align="center" gap={2} py={1} px={2} borderRadius="sm" _hover={{ bg: "whiteAlpha.100" }}>
+                                    {!entry.isDirectory && (
+                                        <Checkbox
+                                            size="sm"
+                                            inputProps={{ "aria-label": `Select ${entry.name}` }}
+                                            checked={selected.has(entry.fullPath)}
+                                            onCheckedChange={(e) => setTicked([entry], e.checked === true)}
+                                            disabled={busy || linking}
+                                        />
+                                    )}
                                     <Icon as={entry.isDirectory ? FaFolder : FaFile} color={entry.isDirectory ? "yellow.400" : "gray.400"} flexShrink={0} />
                                     <Text
                                         fontSize="sm"
@@ -201,8 +260,8 @@ const LinkBrowserModal = ({ open, onClose, onLinked, parentFolder }) => {
                                     >
                                         {entry.name}
                                     </Text>
-                                    {!entry.isDirectory && (
-                                        <Button size="2xs" variant="outline" onClick={() => linkFile(entry)} disabled={busy}>
+                                    {!entry.isDirectory && selected.size === 0 && (
+                                        <Button size="2xs" variant="outline" onClick={() => linkFiles([entry])} disabled={busy || linking}>
                                             Link
                                         </Button>
                                     )}
@@ -213,6 +272,12 @@ const LinkBrowserModal = ({ open, onClose, onLinked, parentFolder }) => {
                     )}
                 </DialogBody>
                 <DialogFooter>
+                    {selected.size > 0 && <>
+                        <Button variant="ghost" onClick={() => setSelected(new Map())} disabled={busy || linking}>Clear selection</Button>
+                        <Button colorPalette="blue" variant="outline" onClick={() => linkFiles([...selected.values()])} disabled={busy || linking}>
+                            {`Link selected (${selected.size})`}
+                        </Button>
+                    </>}
                     <Button variant="outline" onClick={onClose}>Close</Button>
                 </DialogFooter>
             </DialogContent>
@@ -343,8 +408,8 @@ export const MaterialsPanel = ({ state }) => {
         loadData();
     }, [loadData]);
 
-    const handleLinked = React.useCallback(() => {
-        setLinkModalOpen(false);
+    const handleLinked = React.useCallback(({ keepOpen = false } = {}) => {
+        if (!keepOpen) setLinkModalOpen(false);
         loadData();
         treeRefreshRef.current?.();
     }, [loadData]);

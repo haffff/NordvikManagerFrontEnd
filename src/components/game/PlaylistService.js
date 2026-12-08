@@ -52,6 +52,14 @@ export const PlaylistService = {
       description: 'Stops a music playlist by ID and tears down its playback state.',
       args: [{ name: 'playlistId', type: 'playlistid', required: true }],
     },
+    Next: {
+      description: 'Skips to the next track of a playing music playlist. fromTrackIndex (optional): the track skipped from; ignored if it is no longer playing.',
+      args: [{ name: 'playlistId', type: 'playlistid', required: true }, { name: 'fromTrackIndex', type: 'number', required: false }],
+    },
+    Previous: {
+      description: 'Goes back to the previous track of a playing music playlist. fromTrackIndex (optional): the track skipped from; ignored if it is no longer playing.',
+      args: [{ name: 'playlistId', type: 'playlistid', required: true }, { name: 'fromTrackIndex', type: 'number', required: false }],
+    },
     SetLoopedSounds: {
       description: "Sets which of a soundboard's sounds repeat until stopped (resource IDs); they loop from their next play.",
       args: [{ name: 'playlist', type: 'object', required: true }, { name: 'resourceIds', type: 'array', required: true }],
@@ -86,6 +94,8 @@ export const PlaylistService = {
   Play: ({ playlistId }) => WebHelper.postAsync("Playlist/PlayPlaylist", { PlaylistId: playlistId }),
   Pause: ({ playlistId }) => WebHelper.postAsync("Playlist/PausePlaylist", { PlaylistId: playlistId }),
   Stop: ({ playlistId }) => WebHelper.postAsync("Playlist/StopPlaylist", { PlaylistId: playlistId }),
+  Next: ({ playlistId, fromTrackIndex }) => WebHelper.postAsync("Playlist/AdvanceTrack", { PlaylistId: playlistId, FromTrackIndex: fromTrackIndex }),
+  Previous: ({ playlistId, fromTrackIndex }) => WebHelper.postAsync("Playlist/PreviousTrack", { PlaylistId: playlistId, FromTrackIndex: fromTrackIndex }),
 
   // ── Soundboard one-shots ─────────────────────────────────────────────────────
   PlaySound: ({ resourceId, soundboardId }) => WebHelper.postAsync("Soundboard/PlaySound",

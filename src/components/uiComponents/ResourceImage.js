@@ -39,7 +39,11 @@ const ResourceImage = ({ id, resourceKey, fallbackSrc, thumbnail = false, ...pro
 
   const src = blobSrc || fallbackSrc;
   if (!src) return null;
-  return <Image src={src} {...props} />;
+  // Not draggable: the browser would drag the picture itself (a blob URL, or the image as a
+  // file), and the battle map takes a dropped file or link as something to add, so a
+  // Materials thumbnail dragged onto the map uploaded the picture again. Things are dragged
+  // by their own handles (a tree row's grip). A caller may still pass draggable.
+  return <Image src={src} draggable={false} {...props} />;
 };
 
 export default ResourceImage;
