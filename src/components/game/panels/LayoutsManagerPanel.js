@@ -77,7 +77,12 @@ export const LayoutsManagerPanel = ({ state, battlemapsRef }) => {
   ctx.setTitle("Layouts");
   ctx.setPreferredSize(560, 640);
 
-  const [players] = React.useState(playersForLayouts);
+  const [players, setPlayers] = React.useState(playersForLayouts);
+  // Someone joins (or leaves) while the panel is open: their row comes (or goes) with them.
+  React.useEffect(() => {
+    const handle = ClientMediator.on?.("PlayersChanged", () => setPlayers(playersForLayouts()));
+    return () => { if (handle) ClientMediator.off?.(handle); };
+  }, []);
 
   const layoutsRef = React.useRef(serverLayouts);
   layoutsRef.current = serverLayouts;

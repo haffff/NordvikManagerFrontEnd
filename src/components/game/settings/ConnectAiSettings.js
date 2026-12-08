@@ -23,9 +23,15 @@ const LIFETIMES = [
 const errorOf = (response, fallback) => response?.body?.error ?? fallback;
 const when = (iso) => (iso ? new Date(iso).toLocaleString() : null);
 
-const copy = (text) => {
-  navigator.clipboard?.writeText?.(text);
-  toaster.create({ type: "success", description: "Copied." });
+// Says "Copied." only once it is: a token is shown once, so a copy that failed must say so.
+const copy = async (text) => {
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error("no clipboard");
+    await navigator.clipboard.writeText(text);
+    toaster.create({ type: "success", description: "Copied." });
+  } catch {
+    toaster.create({ type: "error", description: "Couldn't copy it here: select the text and copy it by hand." });
+  }
 };
 
 const CopyBlock = ({ text, label }) => (

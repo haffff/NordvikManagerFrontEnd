@@ -50,6 +50,8 @@ export const measureMode = {
         canvas.modeLock = true;
         canvas.discardActiveObject();
         canvas.measureMode = true;
+        // This start, told apart from a later one (a shape switch is off, then on again).
+        const run = (canvas.measureRun = (canvas.measureRun ?? 0) + 1);
         canvas.selection = false;
         canvas.modeType = type;
         canvas.measure = { visibleToOthers: true };
@@ -92,7 +94,12 @@ export const measureMode = {
         };
         window.addEventListener("keydown", canvas.measureEscape);
 
-        canvas.measure = { ...canvas.measure, ...(await loadMapUnits(this.contextId)) };
+        const units = await loadMapUnits(this.contextId);
+        // Left (Esc, another tool) or started again while the units loaded: that one sets the tool
+        // up, or nothing should; going on would bring the overlay back and leave every element
+        // unselectable with nothing to restore them.
+        if (canvas.measureRun !== run || !canvas.measureMode) return;
+        canvas.measure = { ...canvas.measure, ...units };
 
         this._addPopupAndOverlay(overlayContent, popupContent);
 
