@@ -22,6 +22,7 @@ import { useActionDraft } from "./ActionEditor/useActionDraft";
 import { T } from "./ActionEditor/editorTheme";
 import { QueryResolver } from "./ActionEditor/QueryResolver";
 import { NewActionForm } from "./ActionEditor/NewActionForm";
+import { upgradeSteps, oldStepTypes } from "./ActionEditor/stepAliases";
 
 // Actions panel: the list of actions (grouped by prefix) on the left, the editor on the right.
 // Unsaved edits are protected: switching action asks first, and if the panel closes or the
@@ -146,11 +147,17 @@ const GroupPane = ({ group, actions, onSelect }) => {
   );
 };
 
+const parseContent = (content) => {
+  try { const steps = typeof content === "string" ? JSON.parse(content || "[]") : content; return Array.isArray(steps) ? steps : []; } catch { return []; }
+};
+
 // ─── main component ──────────────────────────────────────────────────────────
 export const ActionsPanel = () => {
   const [actions, setActions] = React.useState([]);
   const [hooks, setHooks] = React.useState([]);
   const [stepDefinitions, setStepDefinitions] = React.useState([]);
+  const [aliases, setAliases] = React.useState([]);          // old step types and what they are now
+  const [upgraded, setUpgraded] = React.useState(0);         // old steps shown in their new form, not saved yet
   const [loading, setLoading] = React.useState(true);
   const [group, setGroup] = React.useState(null);
   const [pending, setPending] = React.useState(null);       // navigation waiting on the unsaved-changes dialog
@@ -158,7 +165,10 @@ export const ActionsPanel = () => {
   const draft = useActionDraft();
   const draftRef = React.useRef(draft);
   draftRef.current = draft;
-  const stepTypes = React.useMemo(() => (stepDefinitions.length ? stepDefinitions.map((d) => d.value) : undefined), [stepDefinitions]);
+  // Old step types are still accepted in pasted actions: the editor shows them in their new form.
+  const stepTypes = React.useMemo(
+    () => (stepDefinitions.length ? [...stepDefinitions.map((d) => d.value), ...oldStepTypes(aliases)] : undefined),
+    [stepDefinitions, aliases]);
   const createdRef = React.useRef(null); // "prefix/name" just created here, to open it when it arrives
 
   // List and editor side by side, or one at a time when narrow. Back only shows the list:
@@ -180,6 +190,7 @@ export const ActionsPanel = () => {
         if (cancelled) return;
         setActions(Array.isArray(list) ? list : []);
         setStepDefinitions(Array.isArray(defs?.stepDefinitions) ? defs.stepDefinitions : []);
+        setAliases(Array.isArray(defs?.aliases) ? defs.aliases : []);
         setHooks(Array.isArray(hookList) ? hookList : []);
       } catch (err) {
         console.warn("[ActionsPanel] load failed:", err);
@@ -197,12 +208,21 @@ export const ActionsPanel = () => {
     return () => { window.removeEventListener("beforeunload", keep); keep(); };
   }, []);
 
+  // Old steps (ChangeMap, ...) are shown in their new form: an unsaved edit, so the user sees
+  // it and saving keeps it. Undo brings the old form back.
+  const showUpgraded = (steps) => {
+    const { count } = upgradeSteps(steps, aliases);
+    setUpgraded(count);
+    if (count) draft.setSteps((current) => upgradeSteps(current, aliases).steps);
+  };
+
   const openAction = async (id) => {
     try {
       const response = await WebHelper.getAsync("addon/action?id=" + id);
       if (!response) return;
       setGroup(null);
       draft.load(response);
+      showUpgraded(parseContent(response.content));
       const stored = readDraft(id);
       setRestorable(stored && stored.payload?.content !== response.content ? stored : null);
     } catch (err) {
@@ -212,7 +232,7 @@ export const ActionsPanel = () => {
 
   const go = (target) => {
     if (target.type === "action") openAction(target.id);
-    else { draft.load(null); setRestorable(null); setGroup(target.prefix); }
+    else { draft.load(null); setRestorable(null); setUpgraded(0); setGroup(target.prefix); }
   };
 
   // Every navigation goes through here so unsaved edits are never dropped silently.
@@ -227,6 +247,7 @@ export const ActionsPanel = () => {
     setActions((list) => list.map((a) => (a.id === payload.id ? { ...a, ...payload } : a)));
     dropDraft(payload.id);
     setRestorable(null);
+    setUpgraded(0);
   };
 
   const restore = () => {
@@ -235,7 +256,9 @@ export const ActionsPanel = () => {
     draft.updateAction(fields);
     let steps = [];
     try { steps = JSON.parse(content ?? "[]"); } catch { /* keep empty */ }
-    draft.setSteps(() => steps);
+    const upgrade = upgradeSteps(Array.isArray(steps) ? steps : [], aliases);
+    draft.setSteps(() => upgrade.steps);
+    setUpgraded(upgrade.count);
     setRestorable(null); // stays "unsaved" until the user saves
   };
 
@@ -260,6 +283,7 @@ export const ActionsPanel = () => {
     WebSocketManagerInstance.Send({ command: "action_delete", data: draft.action.id });
     dropDraft(draft.action.id);
     draft.load(null);
+    setUpgraded(0);
     split.showList();
   };
 
@@ -293,6 +317,14 @@ export const ActionsPanel = () => {
               </Text>
               <Button size="2xs" variant="outline" onClick={restore}>Restore</Button>
               <Button size="2xs" variant="ghost" onClick={() => { dropDraft(draft.action.id); setRestorable(null); }}>Discard</Button>
+            </HStack>
+          )}
+          {upgraded > 0 && draft.action && (
+            <HStack px={3} py={2} gap={2} bg="rgba(66,153,225,0.12)" borderBottomWidth="1px" borderColor="blue.700" flexShrink={0}>
+              <Text fontSize="xs" color="blue.200" flex={1}>
+                {upgraded === 1 ? "1 step had a replaced step type and is shown in its new form." : `${upgraded} steps had replaced step types and are shown in their new form.`} It runs the same either way; save to keep the new form.
+              </Text>
+              <Button size="2xs" variant="ghost" onClick={() => setUpgraded(0)}>Dismiss</Button>
             </HStack>
           )}
           {draft.action ? (

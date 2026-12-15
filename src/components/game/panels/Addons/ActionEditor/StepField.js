@@ -85,11 +85,17 @@ const FIXED_OPTIONS = {
   ].map(([value, label]) => ({ value, label: `${label} · ${value}` })),
 };
 
-const usePickerOptions = (type) => {
-  const [options, setOptions] = React.useState(() => FIXED_OPTIONS[type] ?? []);
+// The choices a step sends for an argument itself ([Options] on the backend, e.g. a step's
+// Operation), as picker options; null when it takes any value.
+export const argChoices = (arg) =>
+  Array.isArray(arg?.options) && arg.options.length ? arg.options.map((o) => ({ value: String(o), label: String(o) })) : null;
+
+const usePickerOptions = (type, choices) => {
+  const fixed = choices ?? FIXED_OPTIONS[type];
+  const [options, setOptions] = React.useState(() => fixed ?? []);
   React.useEffect(() => {
-    if (FIXED_OPTIONS[type]) {
-      setOptions(FIXED_OPTIONS[type]);
+    if (fixed) {
+      setOptions(fixed);
       return undefined;
     }
     if (!PICKER_TYPES.has(type)) return undefined;
@@ -98,7 +104,7 @@ const usePickerOptions = (type) => {
       .then((list) => { if (!cancelled && Array.isArray(list)) setOptions(list.map((o) => ({ value: String(o.value), label: o.label ?? String(o.value) }))); })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [type]);
+  }, [type, fixed && fixed.map((o) => o.value).join("|")]);
   return options;
 };
 
@@ -114,7 +120,8 @@ const Help = ({ children }) =>
 
 export const StepField = ({ arg, value, onChange, onBlur, variables, knownNames, actionOptions }) => {
   const type = (arg.type ?? "string").toLowerCase();
-  const pickerOptions = usePickerOptions(type);
+  const choices = argChoices(arg);
+  const pickerOptions = usePickerOptions(type, choices);
 
   if (type === "boolean") {
     return (
@@ -149,7 +156,8 @@ export const StepField = ({ arg, value, onChange, onBlur, variables, knownNames,
   }
 
   const isAction = type === "action";
-  const isPicker = PICKER_TYPES.has(type) || Boolean(FIXED_OPTIONS[type]);
+  const isFixed = Boolean(choices || FIXED_OPTIONS[type]);
+  const isPicker = PICKER_TYPES.has(type) || isFixed;
   const multiline = type === "textarea";
 
   return (
@@ -165,7 +173,7 @@ export const StepField = ({ arg, value, onChange, onBlur, variables, knownNames,
         options={isAction ? actionOptions : pickerOptions}
         variables={variables}
         knownNames={knownNames}
-        placeholder={isAction ? "prefix/name" : FIXED_OPTIONS[type] ? "pick one, or type a %variable%" : isPicker ? "pick one, or type an id / %variable%" : undefined}
+        placeholder={isAction ? "prefix/name" : isFixed ? "pick one, or type a %variable%" : isPicker ? "pick one, or type an id / %variable%" : undefined}
       />
       <Help>
         {arg.deferred && !isAction ? "Filled in by the step itself. " : ""}

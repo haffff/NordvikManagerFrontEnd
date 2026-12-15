@@ -13,6 +13,8 @@ vi.mock('./ActionEditor/ActionEditor', () => ({
   ActionEditor: ({ draft }) => (
     <div data-testid="editor">
       Editing {draft.action.name}
+      <span data-testid="types">{draft.steps.map((st) => st.Type + ':' + (st.Data?.Operation ?? '')).join(',')}</span>
+      <span data-testid="dirty">{String(draft.dirty)}</span>
       <button onClick={() => draft.updateAction({ description: 'changed' })}>change it</button>
     </div>
   ),
@@ -55,5 +57,38 @@ describe('ActionsPanel in a narrow window', () => {
     fireEvent.click(screen.getByText('Attack'));
     expect(screen.getByTestId('editor')).toBeVisible();
     expect(screen.queryByText('Unsaved changes')).toBeNull();
+  });
+});
+
+// Old step types (the catalogue's aliases) are shown in their new form when an action opens:
+// an unsaved edit with a notice, never saved on its own.
+describe('ActionsPanel and replaced step types', () => {
+  const oldAction = { id: 'a2', prefix: '', name: 'Go there', hook: 0,
+    content: JSON.stringify([{ Type: 'ChangeMap', Data: { MapId: '%map%' } }]) };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    WebHelper.getAsync.mockImplementation(async (url) => {
+      if (url === 'addon/actions') return [oldAction];
+      if (url === 'addon/stepdefinitions') return {
+        stepDefinitions: [{ value: 'Map', name: 'Map', arguments: [] }],
+        aliases: [{ old: 'ChangeMap', new: 'Map', set: { Operation: 'Show' }, rename: {} }],
+      };
+      if (url.startsWith('addon/action?id=')) return oldAction;
+      return [];
+    });
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('shows ChangeMap as Map Show, unsaved, with a notice', async () => {
+    renderWithProviders(<ActionsPanel />);
+    fireEvent.click(await screen.findByText('Go there'));
+
+    expect(await screen.findByTestId('types')).toHaveTextContent('Map:Show');
+    expect(screen.getByTestId('dirty')).toHaveTextContent('true');
+    expect(screen.getByText(/1 step had a replaced step type/)).toBeInTheDocument();
+    const { ActiveTransportManager } = await import('../../../../helpers/transport');
+    expect(ActiveTransportManager.Send).not.toHaveBeenCalled();
   });
 });
