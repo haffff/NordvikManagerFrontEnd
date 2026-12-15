@@ -49,8 +49,8 @@ export function handlePointRequest(resp, { current, opened, setMode, cancel, sen
 }
 
 export const PointRequestManager = () => {
-  const { track, onClosed } = useClosableRequests();
-  const onMessage = React.useCallback((resp) => track(resp.inputToken, handlePointRequest(resp, {
+  const { ask, onClosed } = useClosableRequests();
+  const onMessage = React.useCallback((resp) => ask(resp, () => handlePointRequest(resp, {
     current: () => ClientMediator.sendCommand("Game", "GetCurrentBattleMap"),
     opened: () => (ClientMediator.sendCommand("Game", "GetOpenedBattleMaps") ?? []).map((v) => ({
       battleMapId: v.id,
@@ -61,7 +61,7 @@ export const PointRequestManager = () => {
     cancel: (contextId) => ClientMediator.sendCommand("BattleMap", "CancelPickPoint", { contextId }),
     send: (message) => ActiveTransportManager.Send(message),
     notify: noticeCantPick,
-  })), [track]);
+  })), [ask]);
 
   return (
     <>

@@ -75,7 +75,8 @@ export const useGameInitialization = ({ state, gameState, CreateLayoutElement })
         return;
       }
       if (!player) {
-        throw new Error('Failed to load player: server rejected battlemap/getplayer (see console for HTTP status)');
+        // No answer at all, or an error status: getAsync gives undefined for both.
+        throw new Error('Failed to load player: the game server refused or did not answer battlemap/getplayer (see console)');
       }
       currentPlayerRef.current = player;
       setCurrentPlayerId(player.id);
@@ -94,6 +95,9 @@ export const useGameInitialization = ({ state, gameState, CreateLayoutElement })
       if (myGeneration !== gameInitGeneration) {
         console.log('useGameInitialization: abandoned after getfullgame (component unmounted or reset)');
         return;
+      }
+      if (!game) {
+        throw new Error('Failed to load the game: the game server refused or did not answer battlemap/getfullgame (see console)');
       }
       // Populate refs so useGameApi's GetGame/GetOwner/GetCurrentPlayer resolve
       gameRef.current = game;

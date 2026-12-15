@@ -716,6 +716,13 @@ export const DTreeList = ({
                 <SearchInput value={filter} onChange={v => setFilter(v)} />
             </Box>
 
+            {loadFailed && treeItems.length > 0 && !loading && (
+                <HStack mx="4px" mb="4px" px="8px" py="2px" gap="8px" flexShrink={0} borderWidth="1px" borderColor="orange.700" borderRadius="sm">
+                    <Text fontSize="xs" color="orange.300" flex={1}>Couldn't refresh: this may be out of date.</Text>
+                    <Button size="2xs" variant="outline" onClick={fetchTree}>Retry</Button>
+                </HStack>
+            )}
+
             <Flex id={treeId} flex={1} minH={0} direction="column">
                 {loading && !treeItems.length ? (
                     <Flex align="center" justify="center" gap="8px" py="24px" color="gray.500">

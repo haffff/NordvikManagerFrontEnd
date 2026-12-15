@@ -440,4 +440,17 @@ describe('DTreeList when the list gets no answer', () => {
     expect(await screen.findByText('Goblin')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Refresh' }).disabled).toBe(false);
   });
+
+  it('keeps a loaded list when a refresh gets no answer, and says it may be out of date', async () => {
+    WebHelper.get.mockReset();
+    WebHelper.get.mockImplementationOnce((url, onok) => onok(tree));
+    WebHelper.get.mockImplementationOnce((url, onok, onerror, onException) => onException(new Error('WebRTC API timeout')));
+    renderWithProviders(<div style={{ height: 600 }}><DTreeList entityType="Card" items={items} onRefresh={vi.fn()} /></div>);
+    expect(await screen.findByText('Goblin')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    expect(await screen.findByText(/Couldn't refresh/)).toBeTruthy();
+    expect(screen.getByText('Goblin')).toBeTruthy();
+  });
 });

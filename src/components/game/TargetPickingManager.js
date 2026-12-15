@@ -44,11 +44,16 @@ export function handleTargetRequest(resp, { current, setMode, cancel, send, noti
 }
 
 // The open requests by input token; request_closed ends one. Shared by the map pickers.
+// ask(resp, start) starts one: start() is handleTargetRequest/handlePointRequest. The same
+// question again (resent after a reconnect) while the player is still answering it is ignored:
+// starting it again would find the map busy and cancel the answer they're giving.
 export function useClosableRequests() {
   const open = React.useRef(new Map());
-  const track = React.useCallback((token, request) => {
+  const ask = React.useCallback((resp, start) => {
     for (const [key, other] of open.current) if (other.isEnded()) open.current.delete(key); // answered meanwhile
-    if (request) open.current.set(token, request);
+    if (resp?.inputToken != null && open.current.has(resp.inputToken)) return;
+    const request = start();
+    if (request) open.current.set(resp.inputToken, request);
   }, []);
   const onClosed = React.useCallback((resp) => {
     const request = open.current.get(resp?.inputToken);
@@ -56,19 +61,19 @@ export function useClosableRequests() {
     open.current.delete(resp.inputToken);
     if (request.close()) noticeRequestClosed(resp.data?.reason);
   }, []);
-  return { track, onClosed };
+  return { ask, onClosed };
 }
 
 export const TargetPickingManager = () => {
-  const { track, onClosed } = useClosableRequests();
-  const onMessage = React.useCallback((resp) => track(resp.inputToken, handleTargetRequest(resp, {
+  const { ask, onClosed } = useClosableRequests();
+  const onMessage = React.useCallback((resp) => ask(resp, () => handleTargetRequest(resp, {
     current: () => ClientMediator.sendCommand("Game", "GetCurrentBattleMap"),
     setMode: (contextId, request, onDone) =>
       ClientMediator.sendCommand("BattleMap", "SetPickTargetsMode", { contextId, enabled: true, request, onDone }),
     cancel: (contextId) => ClientMediator.sendCommand("BattleMap", "CancelPickTargets", { contextId }),
     send: (message) => ActiveTransportManager.Send(message),
     notify: noticeCantPick,
-  })), [track]);
+  })), [ask]);
 
   return (
     <>

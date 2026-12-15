@@ -4,7 +4,10 @@ vi.mock("../../ClientMediator", () => ({ default: { sendCommand: vi.fn() } }));
 vi.mock("../../helpers/transport", () => ({ ActiveTransportManager: { Send: vi.fn() } }));
 vi.mock("../uiComponents/base/Subscribable", () => ({ default: () => null }));
 
-import { handleTargetRequest } from "./TargetPickingManager";
+import { renderHook } from "@testing-library/react";
+import { handleTargetRequest, useClosableRequests } from "./TargetPickingManager";
+vi.mock("./actionNotices", () => ({ REQUEST_CLOSED: "request_closed", noticeCantPick: vi.fn(), noticeRequestClosed: vi.fn() }));
+import { noticeRequestClosed } from "./actionNotices";
 
 // The server's request_targets (RequestTargets step): the player picks on the battle map
 // they are looking at, and the picked ids — or { cancelled: true } — go back as input_value.
@@ -96,5 +99,36 @@ describe("handleTargetRequest notices and closing", () => {
 
     expect(result.close()).toBe(false);
     expect(cancel).not.toHaveBeenCalled();
+  });
+});
+
+// Which picks are open: the same question again while it's being answered is ignored, and
+// request_closed ends the one it names (once) and says why.
+describe("useClosableRequests", () => {
+  const open = () => { let ended = false; return { isEnded: () => ended, close: vi.fn(() => { if (ended) return false; ended = true; return true; }) }; };
+
+  it("ignores the same question while it is being answered", () => {
+    const { result } = renderHook(() => useClosableRequests());
+    const start = vi.fn(open);
+
+    result.current.ask({ inputToken: "tok" }, start);
+    result.current.ask({ inputToken: "tok" }, start);
+
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes the question named by request_closed and says why", () => {
+    noticeRequestClosed.mockClear();
+    const { result } = renderHook(() => useClosableRequests());
+    const request = open();
+    result.current.ask({ inputToken: "tok" }, () => request);
+
+    result.current.onClosed({ inputToken: "tok", data: { reason: "stopped" } });
+    result.current.onClosed({ inputToken: "tok", data: { reason: "stopped" } });
+    result.current.onClosed({ inputToken: "other", data: { reason: "timeout" } });
+
+    expect(request.close).toHaveBeenCalledTimes(1);
+    expect(noticeRequestClosed).toHaveBeenCalledTimes(1);
+    expect(noticeRequestClosed).toHaveBeenCalledWith("stopped");
   });
 });

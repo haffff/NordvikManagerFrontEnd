@@ -50,7 +50,7 @@ const ActionRow = ({ action, hookName, selected, onClick }) => (
   </HStack>
 );
 
-const Sidebar = ({ actions, hooks, stepTypes, loading, selectedId, onSelect, onSelectGroup, onCreate }) => {
+const Sidebar = ({ actions, hooks, stepTypes, loading, loadFailed, onRetry, selectedId, onSelect, onSelectGroup, onCreate }) => {
   const [search, setSearch] = React.useState("");
   const [closed, setClosed] = React.useState({});
   const [creating, setCreating] = React.useState(false); // false, or what the form starts as
@@ -78,6 +78,12 @@ const Sidebar = ({ actions, hooks, stepTypes, loading, selectedId, onSelect, onS
         <NewActionForm key={creating} startWith={creating} stepTypes={stepTypes} onCancel={() => setCreating(false)} onCreate={(p, n, t) => { onCreate(p, n, t); setCreating(false); }} />
       )}
       <Box px={2} pt={2} pb={1} flexShrink={0}><SearchInput value={search} onChange={setSearch} /></Box>
+      {loadFailed && !loading && (
+        <HStack mx={2} mb={1} px={2} py={1} gap={2} flexShrink={0} borderWidth="1px" borderColor="orange.700" borderRadius="sm">
+          <Text fontSize="xs" color="orange.300" flex={1}>Couldn't load everything (actions, step types or hooks).</Text>
+          <Button size="2xs" variant="outline" onClick={onRetry}>Retry</Button>
+        </HStack>
+      )}
       <Box flex={1} overflowY="auto" px={1} pb={2}>
         {loading ? (
           <Flex align="center" justify="center" gap={2} py={6} color="gray.600"><Spinner size="sm" /> <Text fontSize="sm">Loading…</Text></Flex>
@@ -168,27 +174,27 @@ export const ActionsPanel = () => {
   const ctx = Dockable.useContentContext();
   ctx.setTitle("Actions");
 
-  React.useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const [list, defs, hookList] = await Promise.all([
-          WebHelper.getAsync("addon/actions"),
-          WebHelper.getAsync("addon/stepdefinitions"),
-          WebHelper.getAsync("addon/hooks"),
-        ]);
-        if (cancelled) return;
-        setActions(Array.isArray(list) ? list : []);
-        setStepDefinitions(Array.isArray(defs?.stepDefinitions) ? defs.stepDefinitions : []);
-        setHooks(Array.isArray(hookList) ? hookList : []);
-      } catch (err) {
-        console.warn("[ActionsPanel] load failed:", err);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => { cancelled = true; };
+  // getAsync answers undefined when a list doesn't come (an error, or no answer): keep what is
+  // shown and offer a retry, rather than an empty list that looks like "no actions".
+  const [loadFailed, setLoadFailed] = React.useState(false);
+  const unmountedRef = React.useRef(false);
+  React.useEffect(() => () => { unmountedRef.current = true; }, []);
+  const load = React.useCallback(async () => {
+    setLoading(true);
+    setLoadFailed(false);
+    const [list, defs, hookList] = await Promise.all([
+      WebHelper.getAsync("addon/actions"),
+      WebHelper.getAsync("addon/stepdefinitions"),
+      WebHelper.getAsync("addon/hooks"),
+    ]);
+    if (unmountedRef.current) return;
+    if (Array.isArray(list)) setActions(list);
+    if (Array.isArray(defs?.stepDefinitions)) setStepDefinitions(defs.stepDefinitions);
+    if (Array.isArray(hookList)) setHooks(hookList);
+    setLoadFailed(!Array.isArray(list) || !Array.isArray(defs?.stepDefinitions) || !Array.isArray(hookList));
+    setLoading(false);
   }, []);
+  React.useEffect(() => { load(); }, [load]);
 
   // Keep unsaved edits if the panel closes or the page unloads.
   React.useEffect(() => {
@@ -280,7 +286,7 @@ export const ActionsPanel = () => {
         backLabel="actions"
         initialFraction={0.26}
         list={
-          <Sidebar actions={actions} hooks={hooks} stepTypes={stepTypes} loading={loading} selectedId={draft.action?.id}
+          <Sidebar actions={actions} hooks={hooks} stepTypes={stepTypes} loading={loading} loadFailed={loadFailed} onRetry={load} selectedId={draft.action?.id}
             onSelect={(id) => { navigate({ type: "action", id }); split.showDetail(); }}
             onSelectGroup={(prefix) => { navigate({ type: "group", prefix }); split.showDetail(); }}
             onCreate={create} />

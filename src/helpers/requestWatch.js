@@ -4,7 +4,16 @@
 
 export const SLOW_MS = 3000;
 
-const QUIET = ['heartbeat', 'materials/resource', 'materials/upload', 'materials/addresource'];
+// Exact routes (lower case, no query): a prefix would also hide waits like materials/resourcemetadata.
+const QUIET = new Set([
+  'api/materials/resource', 'api/materials/resourcerange', 'api/materials/resourcedata',
+  'api/materials/addresource', 'api/materials/uploadstart', 'api/materials/uploadpart',
+  'api/materials/uploadstatus', 'api/materials/uploadfinish',
+]);
+const isQuiet = (path) => {
+  const route = (path ?? '').toLowerCase().split('?')[0];
+  return QUIET.has(route) || route.endsWith('/heartbeat');
+};
 
 let slow = 0;
 const listeners = new Set();
@@ -16,8 +25,7 @@ const requestWatch = {
    * a timeout error ("WebRTC API timeout") announces { type: 'timeout', path }.
    */
   start(method, path) {
-    const lower = (path ?? '').toLowerCase();
-    if (QUIET.some((quiet) => lower.includes(quiet))) return () => {};
+    if (isQuiet(path)) return () => {};
     let ended = false;
     let counted = false;
     const timer = setTimeout(() => {

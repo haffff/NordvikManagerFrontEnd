@@ -473,7 +473,7 @@ export const ChatPanel = () => {
         // meanwhile ("PlayersChanged") mustn't be replaced by an empty one.
         const allPlayers = ClientMediator.sendCommand("Game", "GetPlayers", {});
         const currentPlayer = ClientMediator.sendCommand("Game", "GetCurrentPlayer", {});
-        setItems(stampKeys(chatItems));
+        if (Array.isArray(chatItems)) setItems(stampKeys(chatItems)); // no answer: keep what is shown
         setPlayers(allPlayers ?? []);
         setCurrentPlayerId(currentPlayer?.id);
         setGmId(ClientMediator.sendCommand("Game", "GetOwner", {}));
@@ -517,6 +517,7 @@ export const ChatPanel = () => {
       try {
         const x = await WebHelper.getAsync(`battlemap/getchat?${args}`);
         if (cancelled) return;
+        if (!Array.isArray(x)) return; // no answer: keep the messages shown
         setReachedTop(false);
         setLoadedPages(0);
         setItems(stampKeys(x));

@@ -18,14 +18,6 @@ const _payloadBytes = (body) => {
 
 const REQUEST_TIMEOUT_MS = 30000;
 
-// A request that got no answer (timeout, connection reset): onException when given, else
-// onerror with { status: 0, error }, so a caller that only handles errors still stops loading.
-function _noAnswer(error, onerror, onException) {
-  if (onException) onException(error);
-  else if (onerror) onerror({ status: 0, error });
-  else console.error(error);
-}
-
 // Recursively convert object keys from PascalCase to camelCase.
 function _camelizeKeys(obj) {
   if (Array.isArray(obj)) return obj.map(_camelizeKeys);
@@ -260,13 +252,13 @@ class WebRTCWebHelper {
         if (r.status >= 200 && r.status < 300) { if (onok) onok(r.body); }
         else { if (onerror) onerror(r); }
       })
-      .catch((e) => _noAnswer(e, onerror, onException));
+      .catch((e) => { if (onException) onException(e); else console.error(e); });
   }
 
   getNoResp(path, onok, onerror, onException) {
     this._sendRequest('GET', path)
       .then((r) => { if (r.status >= 200 && r.status < 300) { if (onok) onok(); } else { if (onerror) onerror(r); } })
-      .catch((e) => _noAnswer(e, onerror, onException));
+      .catch((e) => { if (onException) onException(e); else console.error(e); });
   }
 
   async getNoRespAsync(path) {
@@ -290,7 +282,7 @@ class WebRTCWebHelper {
         if (r.status >= 200 && r.status < 300) { if (onok) onok(r.body); }
         else { if (onerror) onerror(r); }
       })
-      .catch((e) => _noAnswer(e, onerror, onException));
+      .catch((e) => { if (onException) onException(e); else console.error(e); });
   }
 
   deleteAsync(path, body = null) {

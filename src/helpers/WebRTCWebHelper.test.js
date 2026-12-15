@@ -145,8 +145,7 @@ describe('WebRTCWebHelper sending', () => {
     expect(error?.message).toMatch(/timeout/i);
   });
 
-  // A refresh that gets no answer must still end: getAsync answers undefined, get() calls the
-  // error handler when there's no exception handler, and the status bar hears of both.
+  // A refresh that gets no answer must still end: getAsync answers undefined, get() its exception handler, and the status bar hears of both.
   it('getAsync answers undefined when no answer comes', async () => {
     const result = WebRTCWebHelperInstance.getAsync('battlemap/gettree?entityType=1');
     finishSend();
@@ -154,14 +153,16 @@ describe('WebRTCWebHelper sending', () => {
     await expect(result).resolves.toBeUndefined();
   });
 
-  it('get() without an exception handler tells the error handler about no answer', async () => {
+  it('get() hands no answer to its exception handler, not to the error handler', async () => {
     const onok = vi.fn();
     const onerror = vi.fn();
-    WebRTCWebHelperInstance.get('materials/getresources', onok, onerror);
+    const onException = vi.fn();
+    WebRTCWebHelperInstance.get('materials/getresources', onok, onerror, onException);
     finishSend();
     await vi.advanceTimersByTimeAsync(31_000);
     expect(onok).not.toHaveBeenCalled();
-    expect(onerror).toHaveBeenCalledWith(expect.objectContaining({ status: 0, error: expect.any(Error) }));
+    expect(onerror).not.toHaveBeenCalled(); // it expects a response: { status, body }
+    expect(onException).toHaveBeenCalledWith(expect.any(Error));
   });
 
   it('counts a request waiting over 3 s as slow and reports its timeout', async () => {
