@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { renderWithProviders } from '../../../setupTests';
 
 vi.mock('../../uiComponents/base/BasePanel', () => ({ BasePanel: ({ children }) => <div>{children}</div> }));
@@ -26,6 +26,8 @@ import ClientMediator from '../../../ClientMediator';
 import { TurnOrderService } from '../turnOrder/TurnOrderService';
 import { setTurnOrderState } from '../turnOrder/turnOrderStore';
 import { TurnOrderPanel } from './TurnOrderPanel';
+import { addMenuItem, getMenuContext, resetMenuItems } from '../../uiComponents/base/DDItems/menuItemsStore';
+import DropDownItem from '../../uiComponents/base/DDItems/DropDownItem';
 
 const entries = [
   { id: 'e1', name: 'Hero', initiative: 18, elementId: 't1', hidden: false },
@@ -179,5 +181,43 @@ describe('TurnOrderPanel, when is my turn', () => {
   it('shows nothing to the GM or to a player with no token in the order', () => {
     show(gmState);
     expect(screen.queryByText(/your turn|up next/i)).toBeNull();
+  });
+});
+
+// Location "turnorder_entry": addon items on an entry's right-click menu.
+describe('TurnOrderPanel addon menu', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetMenuItems();
+    act(() => setTurnOrderState(null));
+  });
+  afterEach(() => resetMenuItems());
+
+  it('passes the right-clicked entry, its token and the map', async () => {
+    const onClick = vi.fn(() => getMenuContext('turnorder_entry'));
+    act(() => addMenuItem('turnorder_entry', <DropDownItem key="delay" name="Delay turn" onClick={onClick} />));
+    show(playerState());
+
+    fireEvent.contextMenu(row('Hero'));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Delay turn' }));
+
+    expect(onClick).toHaveReturnedWith({ mapId: 'map-1', entryId: 'e1', elementId: 't1', entryName: 'Hero', initiative: 18 });
+  });
+
+  it('gives an entry without a token an empty elementId', async () => {
+    const onClick = vi.fn(() => getMenuContext('turnorder_entry'));
+    act(() => addMenuItem('turnorder_entry', <DropDownItem key="delay" name="Delay turn" onClick={onClick} />));
+    show(gmState);
+
+    fireEvent.contextMenu(row('Lair action'));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Delay turn' }));
+
+    expect(onClick).toHaveReturnedWith(expect.objectContaining({ entryId: 'e3', elementId: '' }));
+  });
+
+  it('keeps the rows as they are without addon items', () => {
+    show(gmState);
+    fireEvent.contextMenu(row('Hero'));
+    expect(screen.queryByRole('menuitem')).toBeNull();
   });
 });

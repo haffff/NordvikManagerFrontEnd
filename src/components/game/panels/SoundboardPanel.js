@@ -14,6 +14,7 @@ import { Tooltip } from "../../ui/tooltip";
 import { playingSounds, usePlayingSounds } from "../../../helpers/playingSounds";
 import { BasePanel } from "../../uiComponents/base/BasePanel";
 import Subscribable from "../../uiComponents/base/Subscribable";
+import AddonContextMenu from "../../uiComponents/base/DDItems/AddonContextMenu";
 import DTreeList from "../../uiComponents/treeList/DTreeList";
 import DListItem from "../../uiComponents/base/List/DListItem";
 import DLabel from "../../uiComponents/base/Text/DLabel";
@@ -28,6 +29,14 @@ import themeColors from "../../../helpers/themeColors";
 import { useResync } from "../../../helpers/resync";
 
 // ── Module-level constants ────────────────────────────────────────────────────
+
+// Right-click on a soundboard: addon items in "soundboards_item" get %soundboardId%; on a
+// folder, those in "soundboards_folder" get %folderId%, %folderName% and %itemIds%.
+const SOUNDBOARD_ADDON_MENU = {
+  viewId: "soundboards_item",
+  context: (b) => ({ soundboardId: b?.id, soundboardName: b?.name ?? "" }),
+  folderViewId: "soundboards_folder",
+};
 
 // A Soundboard is a Playlist row tagged Kind=1 (Soundboard) instead of Kind=0
 // (Music) — reuses the same CRUD backend as PlaylistsPanel, just filtered/tagged
@@ -101,7 +110,13 @@ const SoundProgress = ({ resource }) => {
 
 // One button per sound: a click plays it, a click while it plays stops it. The loop button
 // (top right) makes it repeat until stopped, from its next play.
-const SoundTile = React.memo(({ resource, playing, looped, onPlay, onStop, onToggleLoop }) => (
+// Right-click: addon items in "soundboard_sound" get the sound and its board.
+const SoundTile = React.memo(({ boardId, resource, playing, looped, onPlay, onStop, onToggleLoop }) => (
+  <AddonContextMenu
+    viewId="soundboard_sound"
+    asChild
+    context={() => ({ soundboardId: boardId, resourceId: resource.id, resourceName: resource.name ?? "" })}
+  >
   <Box
     position="relative"
     borderWidth="1px"
@@ -142,6 +157,7 @@ const SoundTile = React.memo(({ resource, playing, looped, onPlay, onStop, onTog
     </Tooltip>
     {playing && <SoundProgress resource={resource} />}
   </Box>
+  </AddonContextMenu>
 ));
 
 // A resize divider with a collapse/expand toggle riding on it — the idiomatic
@@ -398,6 +414,7 @@ export const SoundboardPanel = () => {
               withAddItem={canEditGame}
               onAddItem={handleAdd}
               addRowLabel="New soundboard"
+              addonMenu={SOUNDBOARD_ADDON_MENU}
               refreshRef={treeRefreshRef}
               estimatedRowHeight={44}
               onSelect={(sel) => { if (sel?.itemRef) openBoard(sel.itemRef.id); }}
@@ -443,6 +460,7 @@ export const SoundboardPanel = () => {
                   {sounds.map((resource) => (
                     <SoundTile
                       key={resource.id}
+                      boardId={selectedBoard.id}
                       resource={resource}
                       playing={playing.has(resource.id)}
                       looped={(selectedBoard.loopedResourceIds ?? []).includes(resource.id)}

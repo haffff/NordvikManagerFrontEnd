@@ -13,6 +13,7 @@ import { FaStepForward } from "@react-icons/all-files/fa/FaStepForward";
 import { FaTimes } from "@react-icons/all-files/fa/FaTimes";
 import { FaUndo } from "@react-icons/all-files/fa/FaUndo";
 import { BasePanel } from "../../uiComponents/base/BasePanel";
+import AddonContextMenu from "../../uiComponents/base/DDItems/AddonContextMenu";
 import ClientMediator from "../../../ClientMediator";
 import themeColors from "../../../helpers/themeColors";
 import { TurnOrderService } from "../turnOrder/TurnOrderService";
@@ -127,9 +128,18 @@ export const TurnOrderPanel = () => {
           )}
           {entries.map((entry) => {
             const current = entry.id === state.currentEntryId;
+            // Right-click: addon items in "turnorder_entry" get the entry and its token.
             return (
-              <Flex
+              <AddonContextMenu
                 key={entry.id}
+                viewId="turnorder_entry"
+                asChild
+                context={() => ({
+                  mapId: state.mapId, entryId: entry.id, elementId: entry.elementId ?? "",
+                  entryName: entry.name ?? "", initiative: entry.initiative ?? "",
+                })}
+              >
+              <Flex
                 data-entry
                 data-hidden={entry.hidden ? "true" : "false"}
                 aria-current={current ? "true" : "false"}
@@ -187,6 +197,7 @@ export const TurnOrderPanel = () => {
                   </HStack>
                 )}
               </Flex>
+              </AddonContextMenu>
             );
           })}
           {entries.length === 0 && !state.currentHidden && (

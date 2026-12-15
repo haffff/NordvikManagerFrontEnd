@@ -81,18 +81,33 @@ const FolderLabel = React.memo(({ id, name, icon, color, treeId, node, actions, 
         </DListItem>
     );
 
+    // Addon items for the list's folder location (addonMenu.folderViewId), e.g. "cards_folder".
+    const folderViewId = actions?.getAddonMenu()?.folderViewId;
+    const addonItems = React.useSyncExternalStore(
+        subscribeMenuItems,
+        () => (folderViewId ? getMenuItems(folderViewId) : NO_ADDON_ITEMS)
+    );
+
     // Right-click gives access to the same folder actions as the top toolbar —
     // gated by the same canEditFolders permission the toolbar uses.
-    if (!actions?.canEditFolders()) return content;
+    const canEdit = Boolean(actions?.canEditFolders());
+    if (!canEdit && !addonItems.length) return content;
 
     return (
-        <MenuRoot onOpenChange={(d) => { if (d.open) actions.onSelect(node); }}>
+        <MenuRoot onOpenChange={(d) => {
+            if (!d.open) return;
+            actions.onSelect(node);
+            if (folderViewId) setMenuContext(folderViewId, actions.getFolderContext(node));
+        }}>
             <MenuContextTrigger>{content}</MenuContextTrigger>
             <MenuContent>
-                <DropDownItem name="Create Folder Here" icon={FaPlus} onClick={() => actions.onCreateFolderHere(node)} />
-                <DropDownItem name="Edit Folder" icon={FaEdit} onClick={() => actions.onEditFolder(node)} />
-                <DropDownItem name="Delete Folder" icon={FaMinusCircle} onClick={() => actions.onDeleteFolder(node)} />
-                <DropDownItem name="Delete All" icon={FaTrashAlt} onClick={() => actions.onDeleteAllFolder(node)} />
+                {canEdit && <>
+                    <DropDownItem name="Create Folder Here" icon={FaPlus} onClick={() => actions.onCreateFolderHere(node)} />
+                    <DropDownItem name="Edit Folder" icon={FaEdit} onClick={() => actions.onEditFolder(node)} />
+                    <DropDownItem name="Delete Folder" icon={FaMinusCircle} onClick={() => actions.onDeleteFolder(node)} />
+                    <DropDownItem name="Delete All" icon={FaTrashAlt} onClick={() => actions.onDeleteAllFolder(node)} />
+                </>}
+                {folderViewId && <AddonMenuItems viewId={folderViewId} separator={canEdit} />}
             </MenuContent>
         </MenuRoot>
     );
@@ -154,7 +169,7 @@ const LeafLabelContextMenu = React.memo(({ node, entity, actions, children }) =>
             <MenuContextTrigger>{children}</MenuContextTrigger>
             <MenuContent>
                 {items}
-                {addonMenu?.viewId && <AddonMenuItems viewId={addonMenu.viewId} />}
+                {addonMenu?.viewId && <AddonMenuItems viewId={addonMenu.viewId} separator={items.length > 0} />}
             </MenuContent>
         </MenuRoot>
     );
@@ -249,8 +264,10 @@ export const DTreeList = ({
     onRefresh,
     canEditFolders,
     estimatedRowHeight,
-    // Optional { viewId, context: (entity) => variables }: a menu location addons can add
-    // right-click items to (Add Menu Item), e.g. "cards_item" for the Cards panel.
+    // Optional { viewId, context: (entity) => variables, folderViewId }: menu locations
+    // addons can add right-click items to (Add Menu Item), e.g. "cards_item" for a card in
+    // the Cards panel and "cards_folder" for a folder there. A folder's items get
+    // folderId, folderName and itemIds (every item in it, subfolders included).
     addonMenu,
     // What the tree holds for Duplicate / Export JSON / Import JSON ("map", "card",
     // "template", "view", "playlist", "soundboard"; see helpers/entityTransfer.js). Offered
@@ -342,6 +359,15 @@ export const DTreeList = ({
         getEditButtons:    (entity) => editButtonsRef.current(entity),
         canEditFolders:    () => canEditFoldersRef.current,
         getAddonMenu:      () => addonMenuRef.current,
+        // What a folder's addon menu items get: the folder, and the ids of the items in it
+        // (subfolders included) that this list shows.
+        getFolderContext:  (node) => {
+            const shown = new Set((itemsRef.current ?? []).map(x => x?.id));
+            const itemIds = collectDescendants(node?.id, treeItemsRef.current)
+                .filter(x => !x.isFolder && shown.has(x.targetId))
+                .map(x => x.targetId);
+            return { folderId: node?.id, folderName: node?.name ?? "", itemIds };
+        },
     }).current;
 
     // ── tree ───────────────────────────────────────────────────────────────────

@@ -29,6 +29,7 @@ import Subscribable from "../../uiComponents/base/Subscribable";
 import { useResync } from "../../../helpers/resync";
 import { BasePanel } from "../../uiComponents/base/BasePanel";
 import PlayerAvatar from "../../uiComponents/PlayerAvatar";
+import AddonContextMenu from "../../uiComponents/base/DDItems/AddonContextMenu";
 import ClientMediator from "../../../ClientMediator";
 import UtilityHelper from "../../../helpers/UtilityHelper";
 import CommandExecutionHelper from "../../../helpers/CommandExecutionHelper";
@@ -328,7 +329,15 @@ const ChatBubble = React.memo(({ item, nextItem, players, currentPlayerId, gmId,
           {privacy.label}
         </Text>
       )}
-      {/* Bubble */}
+      {/* Bubble. Right-click: addon items in "chat_message" get the message and its sender. */}
+      <AddonContextMenu
+        viewId="chat_message"
+        asChild
+        context={() => ({
+          messageId: messageId ?? "", authorId: item.playerId ?? "", authorName: player?.name ?? "",
+          isRoll: Boolean(item.isTemplate),
+        })}
+      >
       <Box
         pl="10px"
         pr={deletable ? "28px" : "10px"}
@@ -364,6 +373,7 @@ const ChatBubble = React.memo(({ item, nextItem, players, currentPlayerId, gmId,
           </IconButton>
         )}
       </Box>
+      </AddonContextMenu>
 
       {/* Sender label — on the last message in a consecutive run, and on every roll */}          {showSender && (
             <Flex direction="row" alignItems="center" gap="6px" px="8px" mt="2px" mb="10px">
