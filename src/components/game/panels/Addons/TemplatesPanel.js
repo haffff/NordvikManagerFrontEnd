@@ -32,6 +32,14 @@ import { useResyncKey } from "../../../../helpers/resync";
 
 // ── Module-level constants ────────────────────────────────────────────────────
 
+// Right-click on a template: addon items in "templates_item" get %templateId%; on a folder,
+// those in "templates_folder" get %folderId%, %folderName% and %itemIds%.
+const TEMPLATE_ADDON_MENU = {
+  viewId: "templates_item",
+  context: (t) => ({ templateId: t?.id, templateName: t?.name ?? "" }),
+  folderViewId: "templates_folder",
+};
+
 const EDITABLE_DICT = [
   {
     key: "key",
@@ -347,6 +355,7 @@ export const TemplatesPanel = ({ gameDataRef }) => {
               withAddItem
               onAddItem={handleAdd}
               addRowLabel="New template"
+              addonMenu={TEMPLATE_ADDON_MENU}
               refreshRef={treeRefreshRef}
               estimatedRowHeight={44}
               onSelect={(sel) => { if (sel?.itemRef) openTemplate(sel.itemRef); }}

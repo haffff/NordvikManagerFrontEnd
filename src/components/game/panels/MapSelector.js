@@ -90,6 +90,14 @@ export const MapSelector = ({ battleMapId, state }) => {
     });
   }, [battleMapId, Reload]);
 
+  // Right-click on a map: addon items in "maps_item" get %mapId% and this selector's
+  // %battleMapId%; on a folder, those in "maps_folder" get %folderId%, %itemIds%, ...
+  const addonMenu = React.useMemo(() => ({
+    viewId: "maps_item",
+    context: (m) => ({ mapId: m?.id, mapName: m?.name ?? "", battleMapId }),
+    folderViewId: "maps_folder",
+  }), [battleMapId]);
+
   const bmName = useBMName(battleMapId);
   const ctx = Dockable.useContentContext();
   ctx.setTitle(`Map Selector - ${bmName ?? '…'}`);
@@ -138,6 +146,7 @@ export const MapSelector = ({ battleMapId, state }) => {
           addRowLabel="New map"
           onRefresh={Reload}
           estimatedRowHeight={52}
+          addonMenu={addonMenu}
           // "Delete All" on a folder: the map on show stays, as it has no Remove
           onDeleteItem={(m) => { if (m.id !== value) HandleMapDelete(m.id); }}
           onGenerateEditButtons={canEditGame ? (m) => (

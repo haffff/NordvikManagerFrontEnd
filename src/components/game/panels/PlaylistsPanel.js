@@ -27,6 +27,14 @@ import { useResync, useResyncKey } from "../../../helpers/resync";
 
 // ── Module-level constants ────────────────────────────────────────────────────
 
+// Right-click on a playlist: addon items in "playlists_item" get %playlistId%; on a folder,
+// those in "playlists_folder" get %folderId%, %folderName% and %itemIds%.
+const PLAYLIST_ADDON_MENU = {
+  viewId: "playlists_item",
+  context: (p) => ({ playlistId: p?.id, playlistName: p?.name ?? "" }),
+  folderViewId: "playlists_folder",
+};
+
 // PlaybackMode is a numeric enum on the backend (System.Text.Json default, no
 // JsonStringEnumConverter configured) — 0 = Sequential, 1 = Concurrent.
 const EDITABLE_DICT = [
@@ -440,6 +448,7 @@ export const PlaylistsPanel = () => {
               withAddItem={canEditGame}
               onAddItem={handleAdd}
               addRowLabel="New playlist"
+              addonMenu={PLAYLIST_ADDON_MENU}
               refreshRef={treeRefreshRef}
               estimatedRowHeight={44}
               onSelect={(sel) => { if (sel?.itemRef) openPlaylist(sel.itemRef.id); }}

@@ -52,6 +52,8 @@ export const DropDownMenu = ({
   onDropDown,
   requiresEdit,
   viewId,
+  // Called when the menu opens, e.g. to set what addon items in it act on (setMenuContext).
+  onOpen,
 }) => {
   const { canEditGame } = usePermissions();
   const ancestors = React.useContext(AncestorMenus);
@@ -83,7 +85,7 @@ export const DropDownMenu = ({
   if (requiresEdit && !canEditGame) return null;
 
   return (
-    <MenuRoot lazyMount={false} closeOnSelect  >
+    <MenuRoot lazyMount={false} closeOnSelect onOpenChange={onOpen ? (d) => { if (d.open) onOpen(); } : undefined}>
       {submenu ? <MenuTriggerItem>{icon} {name} </MenuTriggerItem> : <MenuTrigger asChild>
         <Button height={'30px'} textAlign={'left'} justifyContent={'start'} size={'xs'} borderRadius={0} variant="outline" data-tour={viewId ? `menu-${viewId}` : undefined}>
           <FaAngleDown /> {name}

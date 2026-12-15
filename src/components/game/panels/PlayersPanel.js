@@ -9,6 +9,7 @@ import DListItem from "../../uiComponents/base/List/DListItem";
 import DListItemsButtonContainer from "../../uiComponents/base/List/DListItemsButtonContainer";
 import DListItemButton from "../../uiComponents/base/List/ListItemDetails/DListItemButton";
 import PlayerAvatar from "../../uiComponents/PlayerAvatar";
+import AddonContextMenu from "../../uiComponents/base/DDItems/AddonContextMenu";
 import ClientMediator from "../../../ClientMediator";
 import useClientMediator from "../../uiComponents/hooks/useClientMediator";
 import { ActiveTransportManager as WebSocketManagerInstance } from "../../../helpers/transport";
@@ -52,7 +53,13 @@ const PlayerRow = React.memo(({ entry, isAdmin, isCurrentPlayer, isOwner, horizo
     });
   };
 
+  // Right-click: addon items in "players_item" get this player as %targetPlayerId% /
+  // %targetPlayerName% (%playerId% is whoever clicked, as in every action).
   return (
+    <AddonContextMenu
+      viewId="players_item"
+      context={() => ({ targetPlayerId: player.id ?? player.Id, targetPlayerName: name })}
+    >
     <DListItem
       withHover
       isSelected={isCurrentPlayer}
@@ -111,6 +118,7 @@ const PlayerRow = React.memo(({ entry, isAdmin, isCurrentPlayer, isOwner, horizo
         </DListItemsButtonContainer>
       )}
     </DListItem>
+    </AddonContextMenu>
   );
 });
 
