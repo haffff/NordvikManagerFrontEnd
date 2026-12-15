@@ -27,6 +27,7 @@ import TurnOrderManager from "./turnOrder/TurnOrderManager";
 import RequestInputManager from "./RequestInputManager";
 import TargetPickingManager from "./TargetPickingManager";
 import PointRequestManager from "./PointRequestManager";
+import { ActionEndedNotice } from "./actionNotices";
 import PlayerTour from "./tutorial/PlayerTour";
 import LayoutAutoSaveManager from "./LayoutAutoSaveManager";
 import MinimizedWindowsBar from "./MinimizedWindowsBar";
@@ -264,6 +265,7 @@ export const Game = ({ gameID, onExit, centralSessionId, onAuthFailure }) => {
       <RequestInputManager />
       <TargetPickingManager />
       <PointRequestManager />
+      <ActionEndedNotice />
       {mobile ? (
         // No toolbar, dock, layouts or tour on a phone: its tabs never save a layout.
         <React.Suspense fallback={<LoadingScreen />}>

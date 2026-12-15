@@ -77,3 +77,32 @@ describe("handlePointRequest", () => {
     expect(send).toHaveBeenCalledWith({ command: "input_value", inputToken: "tok", data: { cancelled: true } });
   });
 });
+
+describe("handlePointRequest notices and closing", () => {
+  const request = { inputToken: "tok", data: { message: "Where?" } };
+  const at = { current: () => ({ battleMapId: "bm", mapId: "m1" }) };
+
+  it("says no battle map is open", () => {
+    const notify = vi.fn();
+    handlePointRequest(request, { current: () => undefined, setMode: vi.fn(), send: vi.fn(), notify });
+    expect(notify).toHaveBeenCalledWith("noMap");
+  });
+
+  it("says the map was busy when pointing is refused before it starts", () => {
+    const notify = vi.fn();
+    handlePointRequest(request, { ...at, setMode: (_, __, done) => done(null), send: vi.fn(), notify });
+    expect(notify).toHaveBeenCalledWith("busy");
+  });
+
+  it("close() ends pointing on its map and sends no answer", () => {
+    const send = vi.fn();
+    const cancel = vi.fn();
+    let onDone;
+    const result = handlePointRequest(request, { ...at, setMode: (_, __, done) => { onDone = done; }, cancel, send });
+
+    expect(result.close()).toBe(true);
+    onDone(null);
+    expect(cancel).toHaveBeenCalledWith("bm");
+    expect(send).not.toHaveBeenCalled();
+  });
+});

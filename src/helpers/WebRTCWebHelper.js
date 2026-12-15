@@ -8,6 +8,7 @@ import UtilityHelper from './UtilityHelper';
 import addonOpLog, { isAddonOpPath } from './addonOpLog';
 import { debugLog } from './debugLog';
 import transferStats from './transferStats';
+import requestWatch from './requestWatch';
 
 // Roughly how many bytes a request or answer carries: its base64 payload, if it has one.
 const _payloadBytes = (body) => {
@@ -16,6 +17,14 @@ const _payloadBytes = (body) => {
 };
 
 const REQUEST_TIMEOUT_MS = 30000;
+
+// A request that got no answer (timeout, connection reset): onException when given, else
+// onerror with { status: 0, error }, so a caller that only handles errors still stops loading.
+function _noAnswer(error, onerror, onException) {
+  if (onException) onException(error);
+  else if (onerror) onerror({ status: 0, error });
+  else console.error(error);
+}
 
 // Recursively convert object keys from PascalCase to camelCase.
 function _camelizeKeys(obj) {
@@ -200,7 +209,10 @@ class WebRTCWebHelper {
     const normalizedPath = (basePath.startsWith('api/') ? basePath : `api/${basePath}`).toLowerCase();
     const message = { type: 'api-request', id, method, path: normalizedPath, query, body };
 
-    return new Promise((resolve, reject) => {
+    const watched = requestWatch.start(method, normalizedPath);
+    return new Promise((answered, failed) => {
+      const resolve = (value) => { watched(); answered(value); };
+      const reject = (error) => { watched(error); failed(error); };
       const timeoutHandle = setTimeout(() => {
         this._pending.delete(id);
         // Still waiting for the channel: drop it, so flushQueue never sends a
@@ -229,10 +241,15 @@ class WebRTCWebHelper {
 
   // ── WebHelper-compatible API ─────────────────────────────────────────────
 
+  // undefined when the answer is an error or doesn't come, as WebHelper.getAsync's (it used to
+  // throw on a timeout, and callers that didn't expect it never stopped loading).
   getAsync(path) {
     return this._sendRequest('GET', path).then((r) => {
       if (r.status >= 200 && r.status < 300) return r.body;
       console.warn(`[WebRTCWebHelper] getAsync: HTTP ${r.status} for ${path}`);
+      return undefined;
+    }).catch((e) => {
+      console.warn(`[WebRTCWebHelper] getAsync: no answer for ${path}`, e);
       return undefined;
     });
   }
@@ -243,13 +260,13 @@ class WebRTCWebHelper {
         if (r.status >= 200 && r.status < 300) { if (onok) onok(r.body); }
         else { if (onerror) onerror(r); }
       })
-      .catch((e) => { if (onException) onException(e); else console.error(e); });
+      .catch((e) => _noAnswer(e, onerror, onException));
   }
 
   getNoResp(path, onok, onerror, onException) {
     this._sendRequest('GET', path)
       .then((r) => { if (r.status >= 200 && r.status < 300) { if (onok) onok(); } else { if (onerror) onerror(r); } })
-      .catch((e) => { if (onException) onException(e); else console.error(e); });
+      .catch((e) => _noAnswer(e, onerror, onException));
   }
 
   async getNoRespAsync(path) {
@@ -273,7 +290,7 @@ class WebRTCWebHelper {
         if (r.status >= 200 && r.status < 300) { if (onok) onok(r.body); }
         else { if (onerror) onerror(r); }
       })
-      .catch((e) => { if (onException) onException(e); else console.error(e); });
+      .catch((e) => _noAnswer(e, onerror, onException));
   }
 
   deleteAsync(path, body = null) {

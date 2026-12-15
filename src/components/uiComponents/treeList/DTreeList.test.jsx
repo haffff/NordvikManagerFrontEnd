@@ -425,3 +425,19 @@ describe('DTreeList drag payload', () => {
     expect(payload()).toBeNull();
   });
 });
+
+// A list whose load gets no answer (the request timed out) stops loading and offers a retry;
+// before, Refresh kept spinning, disabled, until the panel was reopened.
+describe('DTreeList when the list gets no answer', () => {
+  it('stops loading, offers Retry, and loads again', async () => {
+    WebHelper.get.mockReset();
+    WebHelper.get.mockImplementationOnce((url, onok, onerror, onException) => onException(new Error('WebRTC API timeout: GET api/battlemap/gettree')));
+    WebHelper.get.mockImplementation((url, onok) => onok(tree));
+    renderWithProviders(<div style={{ height: 600 }}><DTreeList entityType="Card" items={items} onRefresh={vi.fn()} /></div>);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+
+    expect(await screen.findByText('Goblin')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Refresh' }).disabled).toBe(false);
+  });
+});

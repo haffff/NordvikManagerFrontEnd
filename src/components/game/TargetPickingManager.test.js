@@ -44,3 +44,57 @@ describe("handleTargetRequest", () => {
     expect(send).toHaveBeenCalledWith({ command: "input_value", inputToken: "tok", data: { cancelled: true } });
   });
 });
+
+// The player is told when picking can't start, and a pick the server takes back
+// (request_closed) ends without an answer.
+describe("handleTargetRequest notices and closing", () => {
+  const request = { inputToken: "tok", data: { message: "Bless whom?" } };
+  const at = { current: () => ({ battleMapId: "bm" }) };
+
+  it("says no battle map is open", () => {
+    const notify = vi.fn();
+    handleTargetRequest(request, { current: () => undefined, setMode: vi.fn(), send: vi.fn(), notify });
+    expect(notify).toHaveBeenCalledWith("noMap");
+  });
+
+  it("says the map was busy when picking is refused before it starts", () => {
+    const notify = vi.fn();
+    const send = vi.fn();
+    const result = handleTargetRequest(request, { ...at, setMode: (_, __, done) => done(null), send, notify });
+
+    expect(notify).toHaveBeenCalledWith("busy");
+    expect(send).toHaveBeenCalledWith({ command: "input_value", inputToken: "tok", data: { cancelled: true } });
+    expect(result).toBeNull();
+  });
+
+  it("doesn't call a later cancel by the player busy", () => {
+    const notify = vi.fn();
+    let onDone;
+    handleTargetRequest(request, { ...at, setMode: (_, __, done) => { onDone = done; }, send: vi.fn(), notify });
+    onDone(null);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("close() ends picking on its map and sends no answer", () => {
+    const send = vi.fn();
+    const cancel = vi.fn();
+    let onDone;
+    const result = handleTargetRequest(request, { ...at, setMode: (_, __, done) => { onDone = done; }, cancel, send });
+
+    expect(result.close()).toBe(true);
+    onDone(null); // the map ends its mode on cancel
+    expect(cancel).toHaveBeenCalledWith("bm");
+    expect(send).not.toHaveBeenCalled();
+    expect(result.close()).toBe(false);
+  });
+
+  it("close() after the player answered does nothing", () => {
+    const cancel = vi.fn();
+    let onDone;
+    const result = handleTargetRequest(request, { ...at, setMode: (_, __, done) => { onDone = done; }, cancel, send: vi.fn() });
+    onDone({ picked: ["a"] });
+
+    expect(result.close()).toBe(false);
+    expect(cancel).not.toHaveBeenCalled();
+  });
+});

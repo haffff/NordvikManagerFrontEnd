@@ -275,6 +275,8 @@ export const DTreeList = ({
     const [selection, setSelection] = React.useState({ ids: new Set(), anchorId: null });
     const [filter,    setFilter]    = React.useState("");
     const [loading,   setLoading]   = React.useState(false);
+    // The last load got no answer (time ran out, the connection went): offer a retry.
+    const [loadFailed, setLoadFailed] = React.useState(false);
     const [openIds, setOpen, pruneOpen] = useRememberedOpenFolders(entityType);
 
     // ── stable refs ────────────────────────────────────────────────────────────
@@ -369,13 +371,17 @@ export const DTreeList = ({
     const fetchTree = React.useCallback(() => {
         if (!entityTypeRef.current) return;
         setLoading(true);
+        setLoadFailed(false);
+        const failed = () => { setLoading(false); setLoadFailed(true); };
         WebHelper.get(
             `battlemap/getTree?entityType=${entityTypeRef.current}`,
             (response) => {
                 setLoading(false);
                 setTreeItems(Array.isArray(response) ? response : []);
             },
-            () => setLoading(false),
+            failed,
+            // No answer at all (timeout, connection reset): without this the spinner never stopped.
+            failed,
         );
     }, []);
 
@@ -715,6 +721,11 @@ export const DTreeList = ({
                     <Flex align="center" justify="center" gap="8px" py="24px" color="gray.500">
                         <Spinner size="sm" />
                         <Text fontSize="sm">Loading…</Text>
+                    </Flex>
+                ) : loadFailed && !treeItems.length ? (
+                    <Flex direction="column" align="center" justify="center" gap="8px" py="24px" color="gray.500">
+                        <Text fontSize="sm">Couldn't load this list.</Text>
+                        <Button size="xs" variant="outline" onClick={fetchTree}>Retry</Button>
                     </Flex>
                 ) : (
                     <TreeView

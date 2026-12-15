@@ -70,11 +70,12 @@ export const CardsPanel = ({ state }) => {
 
   const loadData = React.useCallback(async () => {
     let cards = await WebHelper.getAsync("materials/getcards");
-    setPanels(cards);
+    // No answer: keep what is shown (the status bar says the server is slow).
+    if (cards) setPanels(cards);
     let currentPlayer = ClientMediator.sendCommand("Game", "GetCurrentPlayer", {}, true);
     // Everyone: the server only returns the templates this player can read.
     let templates = await WebHelper.getAsync("materials/gettemplatesfull");
-    setTemplates(templates ?? []);
+    if (templates) setTemplates(templates);
     setCurrentPlayer(currentPlayer);
   }, []);
 

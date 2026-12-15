@@ -72,7 +72,7 @@ export const MapSelector = ({ battleMapId, state }) => {
 
   const Reload = React.useCallback(async () => {
     const response = await WebHelper.getAsync(`map/getAllFlat`);
-    setMaps(response ?? []);
+    if (response) setMaps(response); // no answer: keep the maps shown
     setLoading(false);
   }, []);
   // Back after a dropped connection: maps added or renamed meanwhile never arrived.

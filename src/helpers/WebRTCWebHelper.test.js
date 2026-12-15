@@ -18,6 +18,7 @@ vi.mock('./ResourceCache', () => ({
 
 import WebRTCWebHelperInstance from './WebRTCWebHelper';
 import ResourceCache from './ResourceCache';
+import requestWatch from './requestWatch';
 
 // Regression coverage for reset() — added so a request still sitting in _queue
 // (channel not open yet) or _pending (sent, awaiting response) at game-exit time
@@ -144,15 +145,60 @@ describe('WebRTCWebHelper sending', () => {
     expect(error?.message).toMatch(/timeout/i);
   });
 
+  // A refresh that gets no answer must still end: getAsync answers undefined, get() calls the
+  // error handler when there's no exception handler, and the status bar hears of both.
+  it('getAsync answers undefined when no answer comes', async () => {
+    const result = WebRTCWebHelperInstance.getAsync('battlemap/gettree?entityType=1');
+    finishSend();
+    await vi.advanceTimersByTimeAsync(31_000);
+    await expect(result).resolves.toBeUndefined();
+  });
+
+  it('get() without an exception handler tells the error handler about no answer', async () => {
+    const onok = vi.fn();
+    const onerror = vi.fn();
+    WebRTCWebHelperInstance.get('materials/getresources', onok, onerror);
+    finishSend();
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(onok).not.toHaveBeenCalled();
+    expect(onerror).toHaveBeenCalledWith(expect.objectContaining({ status: 0, error: expect.any(Error) }));
+  });
+
+  it('counts a request waiting over 3 s as slow and reports its timeout', async () => {
+    requestWatch._reset();
+    const events = [];
+    requestWatch.subscribe((e) => events.push(e));
+    const result = WebRTCWebHelperInstance.getAsync('materials/getcards');
+    finishSend();
+
+    await vi.advanceTimersByTimeAsync(3_100);
+    expect(requestWatch.slowCount()).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(28_000);
+    await result;
+    expect(requestWatch.slowCount()).toBe(0);
+    expect(events.map((e) => e.type)).toEqual(['slow', 'slow', 'timeout']);
+  });
+
+  it('does not count downloads or uploads as slow requests', async () => {
+    requestWatch._reset();
+    const result = WebRTCWebHelperInstance._sendRequest('GET', 'materials/resourcerange?id=r1');
+    result.catch(() => {});
+    finishSend();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(requestWatch.slowCount()).toBe(0);
+  });
+
   // A big response arrives in many chunks: while they come, the request isn't given up on.
   // Only that request: another one whose answer was lost still times out.
   it('waits as long as its own response keeps arriving, and 30 s after it stops', async () => {
-    const result = WebRTCWebHelperInstance.getAsync('materials/resource?id=r1');
+    // _sendRequest: getAsync answers undefined instead of rejecting.
+    const result = WebRTCWebHelperInstance._sendRequest('GET', 'materials/resource?id=r1');
     let error;
     result.catch((e) => { error = e; });
     finishSend();
     await vi.advanceTimersByTimeAsync(0);
-    const other = WebRTCWebHelperInstance.getAsync('chat/messages');
+    const other = WebRTCWebHelperInstance._sendRequest('GET', 'chat/messages');
     let otherError;
     other.catch((e) => { otherError = e; });
     finishSend();
