@@ -11,7 +11,7 @@ import { T } from "./editorTheme";
 
 // Arg types whose values come from a live list (players, materials, maps…); the user can
 // still type an id or a %variable% instead.
-const PICKER_TYPES = new Set(["audioresourceid", "resourceid", "playlistid", "mapid", "playerid", "layoutid"]);
+const PICKER_TYPES = new Set(["audioresourceid", "resourceid", "playlistid", "mapid", "battlemapid", "playerid", "layoutid"]);
 
 // The app's built-in menus, by the viewId an Add Menu Item step's Location names
 // (DropDownMenu viewIds in ToolBar/ and the map's context menu). A toolbar dropdown made

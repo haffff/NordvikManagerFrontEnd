@@ -43,6 +43,7 @@ import { DTreeList } from './DTreeList';
 import { askImportCode } from '../ImportCodePrompt';
 import { addMenuItem, getMenuContext, resetMenuItems } from '../base/DDItems/menuItemsStore';
 import DropDownItem from '../base/DDItems/DropDownItem';
+import PermissionsContext from '../../../contexts/PermissionsContext';
 
 // Root: Maps(folder) → Goblin → Orc ; Maps: Dungeon
 const tree = [
@@ -467,5 +468,33 @@ describe('DTreeList folder addon menu', () => {
     renderTree({ canEditFolders: false });
     fireEvent.contextMenu(await screen.findByText('Maps'));
     expect(screen.queryByRole('menuitem')).toBeNull();
+  });
+});
+
+// GMs can copy an entry's id from its right-click menu, for an action's MapId / CardId field.
+describe('DTreeList "Copy id"', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    WebHelper.get.mockImplementation((url, ok) => ok(tree));
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn(() => Promise.resolve()) }, configurable: true });
+  });
+
+  const renderTree = (canEditGame) => renderWithProviders(
+    <PermissionsContext.Provider value={{ isOwner: canEditGame, canEditGame, isLocalAdmin: false }}>
+      <div style={{ height: 600 }}><DTreeList entityType="Card" items={items} /></div>
+    </PermissionsContext.Provider>);
+
+  it("copies the entry's id for a GM", async () => {
+    renderTree(true);
+    fireEvent.contextMenu(await screen.findByText('Goblin'));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Copy id' }));
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith('goblin');
+  });
+
+  it('offers it to no one else', async () => {
+    renderTree(false);
+    fireEvent.contextMenu(await screen.findByText('Goblin'));
+    expect(screen.queryByRole('menuitem', { name: 'Copy id' })).toBeNull();
   });
 });

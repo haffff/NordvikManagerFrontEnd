@@ -73,7 +73,8 @@ describe('ActionsPanel and replaced step types', () => {
       if (url === 'addon/actions') return [oldAction];
       if (url === 'addon/stepdefinitions') return {
         stepDefinitions: [{ value: 'Map', name: 'Map', arguments: [] }],
-        aliases: [{ old: 'ChangeMap', new: 'Map', set: { Operation: 'Show' }, rename: {} }],
+        // As it arrives over WebRTC: the helper lower-cases keys, so field names are values.
+        aliases: [{ old: 'ChangeMap', new: 'Map', set: [{ field: 'Operation', value: 'Show' }], rename: [] }],
       };
       if (url.startsWith('addon/action?id=')) return oldAction;
       return [];

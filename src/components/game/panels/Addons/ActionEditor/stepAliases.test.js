@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { upgradeSteps, translateData, oldStepTypes } from './stepAliases';
 
 const aliases = [
-  { old: 'ChangeMap', new: 'Map', set: { Operation: 'Show' }, rename: {} },
-  { old: 'OldThing', new: 'Thing', set: {}, rename: { Target: 'Id' } },
+  { old: 'ChangeMap', new: 'Map', set: [{ field: 'Operation', value: 'Show' }], rename: [] },
+  { old: 'OldThing', new: 'Thing', set: [], rename: [{ from: 'Target', to: 'Id' }] },
 ];
 
 describe('stepAliases', () => {
@@ -45,6 +45,10 @@ describe('stepAliases', () => {
   it('renames fields and replaces a set field, ignoring case', () => {
     expect(translateData(aliases[1], { target: 'x', Other: 1 })).toEqual({ Id: 'x', Other: 1 });
     expect(translateData(aliases[0], { operation: 'Delete' })).toEqual({ Operation: 'Show' });
+  });
+
+  it('reads the older map form of set and rename too', () => {
+    expect(translateData({ set: { Operation: 'Show' }, rename: { Target: 'Id' } }, { Target: 'x' })).toEqual({ Id: 'x', Operation: 'Show' });
   });
 
   it('lists the old step types', () => {

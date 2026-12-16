@@ -1,7 +1,9 @@
 // Old step types that were folded into another step (the backend's StepAliases, sent with the
-// step catalogue as `aliases`: [{ old, new, set, rename }]). An old "ChangeMap" is now "Map"
-// with Operation "Show". The server runs old steps as they are; the editor shows them in their
-// new form, so saving the action stores that form. Nothing is saved on its own.
+// step catalogue as `aliases`: [{ old, new, set: [{ field, value }], rename: [{ from, to }] }]).
+// Field names come as values: the WebRTC helper lower-cases every key of an answer.
+// An old "ChangeMap" is now "Map" with Operation "Show". The server runs old steps as they
+// are; the editor shows them in their new form, so saving the action stores that form.
+// Nothing is saved on its own.
 
 const isStepList = (v) => Array.isArray(v) && v.length > 0 && v.every((s) => s && typeof s === "object" && "Type" in s);
 
@@ -10,17 +12,21 @@ const byOld = (aliases) => new Map((aliases ?? []).filter((a) => a?.old && a?.ne
 // The data key of a field, matched without case (the server reads fields that way).
 const keyOf = (data, field) => Object.keys(data).find((k) => k.toLowerCase() === String(field).toLowerCase());
 
+// [name, value] pairs of an alias's list ([{ field, value }]) or, from an older server, its map.
+const pairs = (list, a, b) => (Array.isArray(list) ? list.map((x) => [x?.[a], x?.[b]]) : Object.entries(list ?? {}))
+  .filter(([name]) => typeof name === "string" && name);
+
 /** An old step's data in the new step's terms (a copy). */
 export function translateData(alias, data) {
   const out = { ...(data ?? {}) };
-  for (const [from, to] of Object.entries(alias.rename ?? {})) {
+  for (const [from, to] of pairs(alias.rename, "from", "to")) {
     const key = keyOf(out, from);
     if (key === undefined) continue;
     const value = out[key];
     delete out[key];
     out[to] = value;
   }
-  for (const [field, value] of Object.entries(alias.set ?? {})) {
+  for (const [field, value] of pairs(alias.set, "field", "value")) {
     const key = keyOf(out, field);
     if (key !== undefined) delete out[key];
     out[field] = value;
