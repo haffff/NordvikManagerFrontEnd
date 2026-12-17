@@ -22,13 +22,15 @@ export function shortValue(value) {
   return more ? text + " …" : text;
 }
 
-// Splits text into plain parts and %token% parts so tokens can be highlighted.
+// Splits text into plain parts and %token% parts so tokens can be highlighted. %% is a
+// percent sign, plain text (%%hp%% stays the text %%hp%%).
 export function splitTokens(text, kind = "value") {
   const out = [];
-  const re = /%[^%\s]+%/g;
+  const re = /%%|%[^%\s]+%/g;
   let last = 0;
   let m;
   while ((m = re.exec(text)) !== null) {
+    if (m[0] === "%%") continue;
     if (m.index > last) out.push({ kind, text: text.slice(last, m.index) });
     out.push({ kind: "token", text: m[0] });
     last = m.index + m[0].length;

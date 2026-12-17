@@ -22,7 +22,7 @@ describe("ACTION_TEMPLATES", () => {
   // Markers take At (a point or token), like Find's Near: never X / Y.
   it("places markers with At", () => {
     const steps = (list) => list.flatMap((s) => [s, ...Object.values(s.Data).filter(Array.isArray).flatMap(steps)]);
-    const markers = ACTION_TEMPLATES.flatMap((t) => steps(t.content)).filter((s) => s.Type === "ShowMarker" || s.Type === "AddElement");
+    const markers = ACTION_TEMPLATES.flatMap((t) => steps(t.content)).filter((s) => s.Type === "ShowMarker" || s.Type === "Element" || s.Type === "AddElement");
     expect(markers.length).toBeGreaterThan(0);
     for (const m of markers) {
       expect(m.Data.At).toBeTruthy();
