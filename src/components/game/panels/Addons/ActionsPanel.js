@@ -9,6 +9,7 @@ import { FaPlay } from "@react-icons/all-files/fa/FaPlay";
 import { FaPlus } from "@react-icons/all-files/fa/FaPlus";
 import { FaFileImport } from "@react-icons/all-files/fa/FaFileImport";
 import { FaSearch } from "@react-icons/all-files/fa/FaSearch";
+import { FaTasks } from "@react-icons/all-files/fa/FaTasks";
 import { ActiveTransportManager as WebSocketManagerInstance } from "../../../../helpers/transport";
 import { ActiveWebHelper as WebHelper } from "../../../../helpers/transport";
 import ClientMediator from "../../../../ClientMediator";
@@ -22,6 +23,7 @@ import { useActionDraft } from "./ActionEditor/useActionDraft";
 import { T } from "./ActionEditor/editorTheme";
 import { QueryResolver } from "./ActionEditor/QueryResolver";
 import { NewActionForm } from "./ActionEditor/NewActionForm";
+import { RunningActionsView } from "./RunningActionsView";
 
 // Actions panel: the list of actions (grouped by prefix) on the left, the editor on the right.
 // Unsaved edits are protected: switching action asks first, and if the panel closes or the
@@ -50,7 +52,7 @@ const ActionRow = ({ action, hookName, selected, onClick }) => (
   </HStack>
 );
 
-const Sidebar = ({ actions, hooks, stepTypes, loading, loadFailed, onRetry, selectedId, onSelect, onSelectGroup, onCreate }) => {
+const Sidebar = ({ actions, hooks, stepTypes, loading, loadFailed, onRetry, selectedId, onSelect, onSelectGroup, onCreate, onShowRunning }) => {
   const [search, setSearch] = React.useState("");
   const [closed, setClosed] = React.useState({});
   const [creating, setCreating] = React.useState(false); // false, or what the form starts as
@@ -71,6 +73,7 @@ const Sidebar = ({ actions, hooks, stepTypes, loading, loadFailed, onRetry, sele
       <HStack px={3} py={2} gap={2} flexShrink={0} borderBottomWidth="1px" borderColor={T.border}>
         <Text fontSize="xs" fontWeight="semibold" color="gray.400" textTransform="uppercase" letterSpacing="wider" flex={1}>Actions</Text>
         {!loading && <Badge variant="subtle" colorPalette="gray" fontSize="2xs">{actions.length}</Badge>}
+        <DListItemButton label="Running actions" icon={FaTasks} onClick={onShowRunning} />
         <DListItemButton label="Import action JSON" icon={FaFileImport} onClick={() => setCreating("json")} />
         <DListItemButton label="New action" icon={FaPlus} onClick={() => setCreating("")} />
       </HStack>
@@ -159,6 +162,7 @@ export const ActionsPanel = () => {
   const [stepDefinitions, setStepDefinitions] = React.useState([]);
   const [loading, setLoading] = React.useState(true);
   const [group, setGroup] = React.useState(null);
+  const [showRunning, setShowRunning] = React.useState(false); // the Running actions view instead of an action
   const [pending, setPending] = React.useState(null);       // navigation waiting on the unsaved-changes dialog
   const [restorable, setRestorable] = React.useState(null);  // a kept draft for the opened action
   const draft = useActionDraft();
@@ -217,13 +221,14 @@ export const ActionsPanel = () => {
   };
 
   const go = (target) => {
+    setShowRunning(target.type === "running");
     if (target.type === "action") openAction(target.id);
-    else { draft.load(null); setRestorable(null); setGroup(target.prefix); }
+    else { draft.load(null); setRestorable(null); setGroup(target.type === "group" ? target.prefix : null); }
   };
 
   // Every navigation goes through here so unsaved edits are never dropped silently.
   const navigate = (target) => {
-    if (target.type === "action" && target.id === draft.action?.id) return;
+    if (target.type === "action" && target.id === draft.action?.id && !showRunning) return;
     if (draft.dirty) { setPending(target); return; }
     go(target);
   };
@@ -289,7 +294,8 @@ export const ActionsPanel = () => {
           <Sidebar actions={actions} hooks={hooks} stepTypes={stepTypes} loading={loading} loadFailed={loadFailed} onRetry={load} selectedId={draft.action?.id}
             onSelect={(id) => { navigate({ type: "action", id }); split.showDetail(); }}
             onSelectGroup={(prefix) => { navigate({ type: "group", prefix }); split.showDetail(); }}
-            onCreate={create} />
+            onCreate={create}
+            onShowRunning={() => { navigate({ type: "running" }); split.showDetail(); }} />
         }
         detail={<>
           {restorable && draft.action && (
@@ -301,7 +307,9 @@ export const ActionsPanel = () => {
               <Button size="2xs" variant="ghost" onClick={() => { dropDraft(draft.action.id); setRestorable(null); }}>Discard</Button>
             </HStack>
           )}
-          {draft.action ? (
+          {showRunning ? (
+            <RunningActionsView />
+          ) : draft.action ? (
             <ActionEditor draft={draft} stepDefinitions={stepDefinitions} hooks={hooks} actions={actions}
               onSave={save} onDelete={remove} onOpenAction={openByName} />
           ) : group ? (
