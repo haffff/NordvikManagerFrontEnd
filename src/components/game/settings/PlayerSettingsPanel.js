@@ -14,6 +14,7 @@ import AudioVolumeSettings from "./AudioVolumeSettings";
 import { Tabs } from "@chakra-ui/react";
 import { BasePanel } from "../../uiComponents/base/BasePanel";
 import AiSettingsTab from "./AiSettingsTab";
+import DeleteConfirmSettings from "./DeleteConfirmSettings";
 import { hiddenForYou, useMcpAccess } from "./useMcpAccess";
 
 export const PlayerSettingsPanel = ({ player }) => {
@@ -98,6 +99,7 @@ export const PlayerSettingsPanel = ({ player }) => {
           <Tabs.List>
             <Tabs.Trigger value="player">Player</Tabs.Trigger>
             {isCurrentPlayer && <Tabs.Trigger value="browser">This browser</Tabs.Trigger>}
+            {isCurrentPlayer && <Tabs.Trigger value="actions">Actions</Tabs.Trigger>}
             {isCurrentPlayer && !hiddenForYou(mcpAccess) && <Tabs.Trigger value="ai">AI</Tabs.Trigger>}
           </Tabs.List>
           <Tabs.Content value="player" flex="1" minHeight={0}>
@@ -114,6 +116,12 @@ export const PlayerSettingsPanel = ({ player }) => {
               <AudioVolumeSettings />
               <ResourceCacheSettings />
               <UiModeSettings />
+            </Tabs.Content>
+          )}
+          {/* What you told actions about deleting: yours alone, kept by the server for this game. */}
+          {isCurrentPlayer && (
+            <Tabs.Content value="actions" flex="1" minHeight={0} overflowY="auto">
+              <DeleteConfirmSettings />
             </Tabs.Content>
           )}
           {/* Your own AI app acts as you: only in your own settings. */}

@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { splitTokens } from "./stepSummary";
 import {
   extractVariableRefs, scriptReturnKeys, variablesDefinedBy, variablesAvailableAt, computeInputs, outputsOf,
 } from "./variableScope";
@@ -27,6 +28,20 @@ describe("extractVariableRefs", () => {
 
   it("doesn't read the old dto: and v: forms as variables", () => {
     expect(extractVariableRefs("%dto:x% %v:y.z%")).toEqual([]);
+  });
+
+  it("skips %%, a percent sign, as the server does", () => {
+    expect(extractVariableRefs("FromTo(%%hp%%, %%maxhp%%) %%q:{e}.hp%%")).toEqual([]);
+    expect(extractVariableRefs("%a%%b% %%%c%")).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("splitTokens", () => {
+  it("leaves %% as plain text", () => {
+    expect(splitTokens("%%hp%% is %hp%")).toEqual([
+      { kind: "value", text: "%%hp%% is " },
+      { kind: "token", text: "%hp%" },
+    ]);
   });
 });
 
