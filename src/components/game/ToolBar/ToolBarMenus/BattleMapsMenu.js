@@ -27,6 +27,8 @@ import UtilityHelper from '../../../../helpers/UtilityHelper';
 import { Tooltip } from '../../../ui/tooltip';
 import SwitchMapSubmenu from '../ContextMenus/SwitchMapSubmenu';
 import { useResyncKey } from '../../../../helpers/resync';
+import { FaFingerprint } from '@react-icons/all-files/fa/FaFingerprint';
+import { copyId } from '../../../../helpers/copyId';
 
 export const BattleMapsMenu = ({ state, maps, onCreateBmModalRef }) => {
     const [battleMaps, setBattleMaps] = React.useState(undefined);
@@ -214,6 +216,9 @@ export const BattleMapsMenu = ({ state, maps, onCreateBmModalRef }) => {
                         )}
                         {canEditGame && (
                             <BattleMapPermissionsSubmenu bmId={x.id} />
+                        )}
+                        {canEditGame && (
+                            <DropDownItem width={200} name={"Copy id"} icon={<FaFingerprint />} onClick={() => copyId(x.id)} />
                         )}
                         <AddonMenuItems viewId="battlemaps_item" />
                     </DropDownMenu>

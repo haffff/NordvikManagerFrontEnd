@@ -153,6 +153,7 @@ export const CommandExecutionHelper = {
    * Types recognised:
    *   bmcontext  → open BattleMap contexts  { value: Id, label: name }
    *   mapid      → all maps from server     { value: id, label: name }
+   *   battlemapid → battle map views         { value: id, label: name }
    *   gameid     → current game id          { value: id, label: id }
    *   playerid   → all players              { value: id, label: name }
    *   resourceid      → all materials       { value: id, label: name }
@@ -172,6 +173,10 @@ export const CommandExecutionHelper = {
       case 'mapid': {
         const maps = await ClientMediator.sendCommandAsync('Game', 'GetMaps') ?? [];
         return maps.map((m) => ({ value: m.id ?? m.Id, label: m.name ?? m.id }));
+      }
+      case 'battlemapid': {
+        const views = await ActiveWebHelper.getAsync('battleMap/getBattleMaps') ?? [];
+        return (Array.isArray(views) ? views : []).map((v) => ({ value: v.id ?? v.Id, label: v.name ?? v.id ?? v.Id }));
       }
       case 'layoutid': {
         const layouts = await WebHelperDefault.getAsync('Battlemap/GetLayouts') ?? [];

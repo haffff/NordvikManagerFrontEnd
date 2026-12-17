@@ -14,6 +14,9 @@ import { FaCopy } from '@react-icons/all-files/fa/FaCopy';
 import { FaFileExport } from '@react-icons/all-files/fa/FaFileExport';
 import { FaFileImport } from '@react-icons/all-files/fa/FaFileImport';
 import { FaFolderOpen } from '@react-icons/all-files/fa/FaFolderOpen';
+import { FaFingerprint } from '@react-icons/all-files/fa/FaFingerprint';
+import { copyId } from '../../../helpers/copyId';
+import { usePermissions } from '../../../contexts/PermissionsContext';
 import { toaster } from '../../ui/toaster';
 import { duplicateEntity } from '../../../helpers/entityTransfer';
 import { ExportJsonDialog, ImportJsonDialog } from './TransferDialogs';
@@ -149,8 +152,10 @@ const NO_ADDON_ITEMS = Object.freeze([]);
 
 /** Wraps a leaf row's label so right-click shows the same edit actions the
  * toolbar renders via onGenerateEditButtons for the currently selected item,
- * plus any addon items for the list's addonMenu location (Add Menu Item). */
+ * plus any addon items for the list's addonMenu location (Add Menu Item), and for
+ * GMs "Copy id" (for an action's MapId, CardId, ... field or a script). */
 const LeafLabelContextMenu = React.memo(({ node, entity, actions, children }) => {
+    const { canEditGame } = usePermissions();
     const addonMenu = actions?.getAddonMenu();
     const addonItems = React.useSyncExternalStore(
         subscribeMenuItems,
@@ -158,6 +163,9 @@ const LeafLabelContextMenu = React.memo(({ node, entity, actions, children }) =>
     );
     const buttons = actions?.getEditButtons(entity);
     const items = buttons ? buttonsToMenuItems(buttons) : [];
+    if (canEditGame && entity?.id) {
+        items.push(<DropDownItem key="__copy_id" name="Copy id" icon={<FaFingerprint />} onClick={() => copyId(entity.id)} />);
+    }
     if (!items.length && !addonItems.length) return children;
 
     return (
