@@ -24,6 +24,7 @@ import { Tooltip } from "../../ui/tooltip";
 import { SearchInput } from "../../uiComponents/SearchInput";
 import { DDataTable } from "../../uiComponents/DDataTable";
 import { toaster } from "../../ui/toaster";
+import AddonContextMenu from "../../uiComponents/base/DDItems/AddonContextMenu";
 
 // ─── Row colour helper ────────────────────────────────────────────────────────
 
@@ -187,7 +188,10 @@ const PropertyListItemsEditor = ({ propertyId, items }) => {
 
 // ─── Single property row ──────────────────────────────────────────────────────
 
-const PropertyRow = React.memo(({ property, onNameChange, onValueChange, onProtectedToggle, onDelete, expanded, onToggleExpand }) => {
+// What a property's parent is, for an addon menu item's %parentType%.
+const PARENT_TYPES = { CardModel: "card", ElementModel: "element", MapModel: "map", GameModel: "game" };
+
+const PropertyRow = React.memo(({ property, parentId, parentType, onNameChange, onValueChange, onProtectedToggle, onDelete, expanded, onToggleExpand }) => {
   const bg = rowBg(property);
   const idOrTempId = property.id ?? property._tempId;
   const isProtected = !!property.isProtected;
@@ -196,8 +200,20 @@ const PropertyRow = React.memo(({ property, onNameChange, onValueChange, onProte
   // list property must be saved first before its rows can be edited.
   const isSavedList = listItems !== null && !!property.id && !property.toAdd;
 
+  // Right-click on a saved property: addon items in "properties_item" get it and its parent
+  // (%parentId% works as ParentId with an empty Of). A protected value is never handed out.
   return (
     <>
+      <AddonContextMenu
+        viewId="properties_item"
+        asChild
+        disabled={!property.id || property.toAdd}
+        context={() => ({
+          parentId, parentType: PARENT_TYPES[parentType] ?? "",
+          propertyId: property.id, propertyName: property.name ?? "",
+          propertyValue: isProtected ? "" : (property.value ?? ""),
+        })}
+      >
       <Table.Row style={{ backgroundColor: bg, transition: "background-color 0.15s" }}>
         {/* Name */}
         <Table.Cell>
@@ -272,6 +288,7 @@ const PropertyRow = React.memo(({ property, onNameChange, onValueChange, onProte
           </Tooltip>
         </Table.Cell>
       </Table.Row>
+      </AddonContextMenu>
 
       {isSavedList && expanded && (
         <Table.Row>
@@ -513,6 +530,8 @@ export const PropertiesSettingsPanel = ({ dto, type, initProperties }) => {
             <PropertyRow
               key={idOrTempId}
               property={item}
+              parentId={dto.id}
+              parentType={type}
               onNameChange={handleNameChange}
               onValueChange={handleValueChange}
               onProtectedToggle={handleProtectedToggle}

@@ -54,6 +54,14 @@ import themeColors from "../../../helpers/themeColors";
 import { useResync } from "../../../helpers/resync";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
+// Right-click on a material: addon items in "materials_item" get %resourceId%, its name and
+// mimeType (e.g. to offer "Make a map" only for images); on a folder, those in
+// "materials_folder" get %folderId%, %folderName% and %itemIds%.
+const MATERIAL_ADDON_MENU = {
+    viewId: "materials_item",
+    context: (item) => ({ resourceId: item?.id, resourceName: item?.name ?? "", mimeType: item?.mimeType ?? "" }),
+    folderViewId: "materials_folder",
+};
 
 
 // ─── Storage badge ──────────────────────────────────────────────────────────
@@ -570,6 +578,7 @@ export const MaterialsPanel = ({ state }) => {
                         </DTreeListItem>
                     )}
                     entityType="ResourceModel"
+                    addonMenu={MATERIAL_ADDON_MENU}
                     refreshRef={readOnly ? undefined : treeRefreshRef}
                     onRefresh={loadData}
                     renderAddRow={readOnly ? undefined : renderAddRow}

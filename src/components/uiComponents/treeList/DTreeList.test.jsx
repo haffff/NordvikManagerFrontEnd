@@ -1,5 +1,5 @@
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { screen, fireEvent, createEvent, within } from '@testing-library/react';
+import { screen, fireEvent, createEvent, within, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../../setupTests';
 
@@ -41,6 +41,9 @@ import { duplicateEntity, exportEntity, importEntity, downloadJson } from '../..
 import { toaster } from '../../ui/toaster';
 import { DTreeList } from './DTreeList';
 import { askImportCode } from '../ImportCodePrompt';
+import { addMenuItem, getMenuContext, resetMenuItems } from '../base/DDItems/menuItemsStore';
+import DropDownItem from '../base/DDItems/DropDownItem';
+import PermissionsContext from '../../../contexts/PermissionsContext';
 
 // Root: Maps(folder) → Goblin → Orc ; Maps: Dungeon
 const tree = [
@@ -452,5 +455,75 @@ describe('DTreeList when the list gets no answer', () => {
 
     expect(await screen.findByText(/Couldn't refresh/)).toBeTruthy();
     expect(screen.getByText('Goblin')).toBeTruthy();
+  });
+});
+
+// A folder's right-click menu with addon items (Add Menu Item, e.g. Location "cards_folder").
+describe('DTreeList folder addon menu', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    resetMenuItems();
+    WebHelper.get.mockImplementation((url, ok) => ok(tree));
+  });
+  afterEach(() => resetMenuItems());
+
+  const addonMenu = { viewId: 'cards_item', folderViewId: 'cards_folder' };
+  const renderTree = (props = {}) =>
+    renderWithProviders(<div style={{ height: 600 }}><DTreeList entityType="Card" items={items} addonMenu={addonMenu} {...props} /></div>);
+
+  it('offers the items to whoever cannot edit folders, and passes the folder and what is in it', async () => {
+    const onClick = vi.fn(() => getMenuContext('cards_folder'));
+    act(() => addMenuItem('cards_folder', <DropDownItem key="bulk" name="Bulk thing" onClick={onClick} />));
+    renderTree({ canEditFolders: false });
+
+    fireEvent.contextMenu(await screen.findByText('Maps'));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Bulk thing' }));
+
+    expect(screen.queryByRole('menuitem', { name: 'Create Folder Here' })).toBeNull();
+    expect(onClick).toHaveReturnedWith({ folderId: 'maps', folderName: 'Maps', itemIds: ['dungeon'] });
+  });
+
+  it('shows them after the folder actions for whoever can edit folders', async () => {
+    act(() => addMenuItem('cards_folder', <DropDownItem key="bulk" name="Bulk thing" onClick={() => {}} />));
+    renderTree({ canEditFolders: true });
+
+    fireEvent.contextMenu(await screen.findByText('Maps'));
+    expect(await screen.findByRole('menuitem', { name: 'Create Folder Here' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Bulk thing' })).toBeInTheDocument();
+  });
+
+  it('leaves the folder without a menu when there is nothing to show', async () => {
+    renderTree({ canEditFolders: false });
+    fireEvent.contextMenu(await screen.findByText('Maps'));
+    expect(screen.queryByRole('menuitem')).toBeNull();
+  });
+});
+
+// GMs can copy an entry's id from its right-click menu, for an action's MapId / CardId field.
+describe('DTreeList "Copy id"', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    WebHelper.get.mockImplementation((url, ok) => ok(tree));
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn(() => Promise.resolve()) }, configurable: true });
+  });
+
+  const renderTree = (canEditGame) => renderWithProviders(
+    <PermissionsContext.Provider value={{ isOwner: canEditGame, canEditGame, isLocalAdmin: false }}>
+      <div style={{ height: 600 }}><DTreeList entityType="Card" items={items} /></div>
+    </PermissionsContext.Provider>);
+
+  it("copies the entry's id for a GM", async () => {
+    renderTree(true);
+    fireEvent.contextMenu(await screen.findByText('Goblin'));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Copy id' }));
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith('goblin');
+  });
+
+  it('offers it to no one else', async () => {
+    renderTree(false);
+    fireEvent.contextMenu(await screen.findByText('Goblin'));
+    expect(screen.queryByRole('menuitem', { name: 'Copy id' })).toBeNull();
   });
 });

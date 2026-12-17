@@ -158,6 +158,7 @@ export const BrowseAddonsTab = ({ repository, categories = [], repositoryError, 
                         {addon.version && <Badge size="sm" variant="outline" colorPalette="gray">v{addon.version}</Badge>}
                         {isUpdate && <Badge size="sm" colorPalette="yellow">Update available</Badge>}
                         {isInstalled && !isUpdate && <Badge size="sm" colorPalette="green">Installed</Badge>}
+                        {addon.builtIn && <BuiltInBadge size="sm" />}
                         {mayNeedLocalServer(addon, hostInfo) && <LocalServerBadge />}
                         {(addon.categories ?? []).map((c) => (
                           <Badge key={c} size="sm" variant="subtle" colorPalette="teal">{categoryName(c, categories)}</Badge>
@@ -212,6 +213,11 @@ export const LocalServerBadge = ({ size = "sm" }) => (
 );
 
 // Where the addon's code connects outside NordvikManager (info.json "network").
+// Shipped with the server (e.g. Basics), not from the registry: installed and updated from the server's copy.
+const BuiltInBadge = ({ size }) => (
+  <Badge size={size} variant="subtle" colorPalette="blue" title="Comes with NordvikManager: installed and updated from the server's own copy">Built in</Badge>
+);
+
 export const NetworkField = ({ addon, hostInfo }) => {
   const summary = networkSummary(addon);
   return (
@@ -243,6 +249,7 @@ const AddonDetails = ({ addon, categories, alsoInstalled = [], status, hostInfo,
           <Heading size="md">{addon.name}</Heading>
           {status.isUpdate && <Badge colorPalette="yellow">Update available</Badge>}
           {status.isInstalled && !status.isUpdate && <Badge colorPalette="green">Installed</Badge>}
+          {addon.builtIn && <BuiltInBadge />}
         </Flex>
         {addon.version && <Field label="Version">{addon.version}</Field>}
         {addon.author && <Field label="Author">{addon.author}</Field>}
