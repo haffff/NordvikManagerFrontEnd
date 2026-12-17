@@ -240,7 +240,9 @@ describe('mapUndo: where a move started', () => {
   });
 
   it("is each part's place on the map for a selection moved together", () => {
-    const canvas = new fabric.StaticCanvas(null, { width: 500, height: 500 });
+    // No render on add, and disposed at the end: a frame drawn after the test (jsdom torn
+    // down) throws in fabric's clearContext and fails the whole run.
+    const canvas = new fabric.StaticCanvas(null, { width: 500, height: 500, renderOnAddRemove: false });
     const a = new fabric.Rect({ left: 10, top: 20, width: 30, height: 30, angle: 15 });
     const b = new fabric.Rect({ left: 100, top: 120, width: 20, height: 40, scaleX: 2 });
     canvas.add(a, b);
@@ -257,5 +259,6 @@ describe('mapUndo: where a move started', () => {
         expect(start[field]).toBeCloseTo(expected[field], 4);
       }
     }
+    canvas.dispose();
   });
 });
