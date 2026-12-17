@@ -429,6 +429,35 @@ describe('DTreeList drag payload', () => {
   });
 });
 
+// A list whose load gets no answer (the request timed out) stops loading and offers a retry;
+// before, Refresh kept spinning, disabled, until the panel was reopened.
+describe('DTreeList when the list gets no answer', () => {
+  it('stops loading, offers Retry, and loads again', async () => {
+    WebHelper.get.mockReset();
+    WebHelper.get.mockImplementationOnce((url, onok, onerror, onException) => onException(new Error('WebRTC API timeout: GET api/battlemap/gettree')));
+    WebHelper.get.mockImplementation((url, onok) => onok(tree));
+    renderWithProviders(<div style={{ height: 600 }}><DTreeList entityType="Card" items={items} onRefresh={vi.fn()} /></div>);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+
+    expect(await screen.findByText('Goblin')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Refresh' }).disabled).toBe(false);
+  });
+
+  it('keeps a loaded list when a refresh gets no answer, and says it may be out of date', async () => {
+    WebHelper.get.mockReset();
+    WebHelper.get.mockImplementationOnce((url, onok) => onok(tree));
+    WebHelper.get.mockImplementationOnce((url, onok, onerror, onException) => onException(new Error('WebRTC API timeout')));
+    renderWithProviders(<div style={{ height: 600 }}><DTreeList entityType="Card" items={items} onRefresh={vi.fn()} /></div>);
+    expect(await screen.findByText('Goblin')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    expect(await screen.findByText(/Couldn't refresh/)).toBeTruthy();
+    expect(screen.getByText('Goblin')).toBeTruthy();
+  });
+});
+
 // A folder's right-click menu with addon items (Add Menu Item, e.g. Location "cards_folder").
 describe('DTreeList folder addon menu', () => {
   beforeEach(() => {

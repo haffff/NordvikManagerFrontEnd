@@ -7,6 +7,7 @@ import { FaPlug } from '@react-icons/all-files/fa/FaPlug';
 import { FaRedo } from '@react-icons/all-files/fa/FaRedo';
 import { Tooltip } from '../ui/tooltip';
 import { useWebSocketConnection } from './hooks/useWebSocketConnection';
+import { useRequestWatch } from './hooks/useRequestWatch';
 
 /**
  * WebSocket connection status indicator component with icons
@@ -18,6 +19,8 @@ export const WebSocketStatus = ({ showDetails = false, onReconnect, compact = fa
         isDisconnected, 
         forceReconnect 
     } = useWebSocketConnection();
+    // Requests to the game server waiting a while (a list, a refresh): say so, not just "Online".
+    const slowRequests = useRequestWatch();
 
     const getStatusColor = () => {
         switch (connectionState) {
@@ -94,6 +97,17 @@ export const WebSocketStatus = ({ showDetails = false, onReconnect, compact = fa
                 </Tooltip>
             )}
             
+            {showDetails && slowRequests > 0 && !isDisconnected && (
+                <Tooltip content="Requests to the game server are taking longer than usual. They time out after 30 s.">
+                    <Flex align="center" gap={1} color="orange.300">
+                        <FaSpinner size={10} className="fa-spin" />
+                        <Text fontSize="xs" fontWeight="medium">
+                            {compact ? `Waiting (${slowRequests})` : `Waiting for the game server (${slowRequests})`}
+                        </Text>
+                    </Flex>
+                </Tooltip>
+            )}
+
             {showDetails && isDisconnected && (
                 <Tooltip content="Force reconnect WebSocket">
                     <IconButton

@@ -36,6 +36,7 @@ describe('ActionsPanel in a narrow window', () => {
     WebHelper.getAsync.mockImplementation(async (url) => {
       if (url === 'addon/actions') return actions;
       if (url.startsWith('addon/action?id=')) return actions[0];
+      if (url === 'addon/stepdefinitions') return { stepDefinitions: [] };
       return [];
     });
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(360);
@@ -57,6 +58,30 @@ describe('ActionsPanel in a narrow window', () => {
     fireEvent.click(screen.getByText('Attack'));
     expect(screen.getByTestId('editor')).toBeVisible();
     expect(screen.queryByText('Unsaved changes')).toBeNull();
+  });
+});
+
+// A list that doesn't come (an error, or no answer) isn't shown as "no actions": the panel
+// says it couldn't load everything and loads again on Retry.
+describe('ActionsPanel when loading gets no answer', () => {
+  beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); });
+
+  it('says so and loads again on Retry', async () => {
+    let answer = false;
+    WebHelper.getAsync.mockImplementation(async (url) => {
+      if (!answer) return undefined;
+      if (url === 'addon/actions') return actions;
+      if (url === 'addon/stepdefinitions') return { stepDefinitions: [] };
+      return [];
+    });
+    renderWithProviders(<ActionsPanel />);
+
+    expect(await screen.findByText(/Couldn't load everything/)).toBeTruthy();
+    answer = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+    expect(await screen.findByText('Attack')).toBeTruthy();
+    expect(screen.queryByText(/Couldn't load everything/)).toBeNull();
   });
 });
 
