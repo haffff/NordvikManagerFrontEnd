@@ -1,6 +1,6 @@
 import { vi, describe, it, expect, afterEach } from 'vitest';
 import TokenStore from './TokenStore';
-import { refreshCentralTokenViaBackend } from './gmCentralToken';
+import { refreshCentralTokenViaBackend, iceServersViaBackend } from './gmCentralToken';
 
 // The GM app has no Central cookie: its Central access token comes from the GM backend,
 // which refreshes it with the refresh token it keeps.
@@ -40,6 +40,34 @@ describe('refreshCentralTokenViaBackend', () => {
     ]) {
       serve(respond);
       expect(await refreshCentralTokenViaBackend()).toBeNull();
+    }
+  });
+});
+
+// Central refuses a GM server's page, so the GM app gets its ICE servers through its backend.
+describe('iceServersViaBackend', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("returns the backend's answer", async () => {
+    const answer = { iceServers: [{ urls: ['turn:t:3478'], username: 'u', credential: 'c' }], ttl: 60 };
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify(answer), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect(await iceServersViaBackend()).toEqual(answer);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toMatch(/\/user\/ice-servers$/);
+    expect(init).toMatchObject({ credentials: 'include' });
+  });
+
+  it('is null when the backend has none to give', async () => {
+    for (const respond of [
+      async () => new Response('{}', { status: 404 }), // an older backend
+      async () => new Response('{}', { status: 503 }),
+      async () => { throw new Error('offline'); },
+      async () => new Response('{"iceServers":[]}', { status: 200 }),
+    ]) {
+      vi.stubGlobal('fetch', vi.fn(respond));
+      expect(await iceServersViaBackend()).toBeNull();
     }
   });
 });

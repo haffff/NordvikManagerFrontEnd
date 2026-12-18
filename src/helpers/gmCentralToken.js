@@ -21,3 +21,18 @@ export async function refreshCentralTokenViaBackend() {
     return null;
   }
 }
+
+// The GM's ICE servers (STUN, and TURN with credentials), fetched by its GM backend: Central
+// only answers pages on its own addresses, and a GM server's page (localhost, a LAN address,
+// its own domain) isn't one. Resolves Central's answer ({ iceServers, ttl }), or null when the
+// backend couldn't give it (an older backend, no Central login, Central unreachable).
+export async function iceServersViaBackend() {
+  try {
+    const resp = await fetch(`${WebHelper.ApiAddress}/user/ice-servers`, { credentials: 'include' });
+    if (!resp.ok) return null;
+    const data = await resp.json().catch(() => null);
+    return Array.isArray(data?.iceServers) && data.iceServers.length ? data : null;
+  } catch {
+    return null;
+  }
+}

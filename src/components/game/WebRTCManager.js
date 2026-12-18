@@ -16,7 +16,7 @@ import { demoRecorder } from '../../helpers/demoRecorder';
 import CentralWebHelper, { refreshAccessToken } from '../../helpers/CentralWebHelper';
 import { expiresWithin } from '../../helpers/jwtExpiry';
 import { isHostMode, isPlayerMode } from '../../helpers/appMode';
-import { refreshCentralTokenViaBackend } from '../../helpers/gmCentralToken';
+import { refreshCentralTokenViaBackend, iceServersViaBackend } from '../../helpers/gmCentralToken';
 import {
   PROTOCOL_VERSION,
   clientPathForProtocol,
@@ -160,11 +160,14 @@ class WebRTCManager {
       return;
     }
 
-    // Fetch ICE servers (STUN + TURN with credentials) from the Central Server
-    // Bearer token too: in GM mode there is no Central cookie, only the token from the backend.
-    const result = await CentralWebHelper.getAsync('ice-servers', TokenStore.getAccessToken());
+    // ICE servers (STUN + TURN with credentials). The GM app, served by its GM server, asks
+    // that server first: Central refuses requests from pages that aren't on its own addresses.
+    // Then Central itself (players and the host build are served from Central), with the
+    // Bearer token: in GM mode there is no Central cookie, only the token from the backend.
+    const fromBackend = !isPlayerMode() && !isHostMode() ? await iceServersViaBackend() : null;
+    const result = fromBackend ?? await CentralWebHelper.getAsync('ice-servers', TokenStore.getAccessToken());
     this._iceServers = iceServersFrom(result, [{ urls: FALLBACK_STUN }]);
-    if (result) this._log('log', `ICE servers loaded: ${describeIceServers(this._iceServers)}`);
+    if (result) this._log('log', `ICE servers loaded${fromBackend ? ' through the GM server' : ''}: ${describeIceServers(this._iceServers)}`);
     else this._log('warn', 'Failed to fetch ICE servers from Central, using fallback STUN');
 
     // Inject this manager into WebRTCWebHelper

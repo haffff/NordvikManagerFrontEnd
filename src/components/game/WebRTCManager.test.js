@@ -62,12 +62,13 @@ vi.mock('../../helpers/WebRTCWebHelper', () => ({
   default: webRTCWebHelperMock,
 }));
 
-const { appModeMock, gmRefreshMock } = vi.hoisted(() => ({
+const { appModeMock, gmRefreshMock, gmIceMock } = vi.hoisted(() => ({
   appModeMock: { player: true, host: false },
   gmRefreshMock: vi.fn(),
+  gmIceMock: vi.fn(async () => null),
 }));
 vi.mock('../../helpers/appMode', () => ({ isPlayerMode: () => appModeMock.player, isHostMode: () => appModeMock.host }));
-vi.mock('../../helpers/gmCentralToken', () => ({ refreshCentralTokenViaBackend: gmRefreshMock }));
+vi.mock('../../helpers/gmCentralToken', () => ({ refreshCentralTokenViaBackend: gmRefreshMock, iceServersViaBackend: gmIceMock }));
 
 const { protocolMock } = vi.hoisted(() => ({
   protocolMock: {
@@ -903,6 +904,32 @@ describe('WebRTCManager', () => {
       // GM mode has no Central cookie, only the in-memory token handed over by the backend.
       expect(centralWebHelperMock.getAsync).toHaveBeenCalledWith('ice-servers', 'fake-access-token');
       expect(WebRTCManagerInstance._iceServers).toEqual(turnConfig.iceServers);
+      expect(gmIceMock).not.toHaveBeenCalled(); // a player page is on Central's address
+    });
+
+    describe('in the GM app', () => {
+      beforeEach(() => { appModeMock.player = false; gmIceMock.mockReset(); });
+      afterEach(() => { appModeMock.player = true; });
+
+      it('asks its GM server first, and not Central', async () => {
+        gmIceMock.mockResolvedValueOnce(turnConfig);
+        centralWebHelperMock.getAsync.mockClear();
+        WebRTCManagerInstance.Close();
+        await WebRTCManagerInstance.Start('session-1', vi.fn());
+
+        expect(WebRTCManagerInstance._iceServers).toEqual(turnConfig.iceServers);
+        expect(centralWebHelperMock.getAsync).not.toHaveBeenCalledWith('ice-servers', expect.anything());
+      });
+
+      it('asks Central when its GM server gives none', async () => {
+        gmIceMock.mockResolvedValueOnce(null);
+        centralWebHelperMock.getAsync.mockResolvedValueOnce(turnConfig);
+        WebRTCManagerInstance.Close();
+        await WebRTCManagerInstance.Start('session-1', vi.fn());
+
+        expect(centralWebHelperMock.getAsync).toHaveBeenCalledWith('ice-servers', 'fake-access-token');
+        expect(WebRTCManagerInstance._iceServers).toEqual(turnConfig.iceServers);
+      });
     });
 
     it('falls back to STUN when the request fails or returns nothing', () => {
