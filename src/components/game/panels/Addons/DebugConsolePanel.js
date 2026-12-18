@@ -2,6 +2,7 @@ import * as React from "react";
 import {
   Badge,
   Box,
+  Button,
   Flex,
   Icon,
   IconButton,
@@ -708,20 +709,18 @@ export const DebugConsolePanel = ({ state, actionName: initialActionName }) => {
           )}
 
           {/* Traffic tab: what goes over the connections (no debug mode needed) */}
-          <Tooltip content={showTraffic ? "Back to the messages" : "Network traffic"} openDelay={300}>
-            <IconButton
+          <Tooltip content={showTraffic ? "Back to the messages" : "What goes over the game's connections"} openDelay={300}>
+            <Button
               size="sm"
               variant={showTraffic ? "solid" : "outline"}
-              aria-label="Network traffic"
               aria-pressed={showTraffic}
               borderColor={showTraffic ? CLR_BLUE : BORDER_CLR}
-              color={showTraffic ? CLR_BLUE : TEXT_MUTED}
+              color={showTraffic ? CLR_BLUE : "var(--nordvik-text-color)"}
               bg={showTraffic ? "rgb(30,40,55)" : "transparent"}
-              ml="auto"
               onClick={() => setShowTraffic((v) => !v)}
             >
-              <Icon as={FaExchangeAlt} />
-            </IconButton>
+              <Icon as={FaExchangeAlt} /> {showTraffic ? "Messages" : "Traffic"}
+            </Button>
           </Tooltip>
         </Flex>
 

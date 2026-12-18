@@ -41,8 +41,9 @@ describe('TrafficView', () => {
   });
 
   it('starts a recording and shows it by kind and player', async () => {
-    WebHelper.getAsync.mockResolvedValue(empty);
-    WebHelper.postAsync.mockResolvedValue(recorded);
+    // The data channel helper answers a POST with { status, body }; the view reads the state again.
+    WebHelper.getAsync.mockResolvedValueOnce(empty).mockResolvedValue(recorded);
+    WebHelper.postAsync.mockResolvedValue({ status: 200, body: recorded });
     renderWithProviders(<TrafficView />);
 
     fireEvent.click(await screen.findByRole('button', { name: /Start recording/ }));
@@ -56,8 +57,8 @@ describe('TrafficView', () => {
   });
 
   it('stops a recording', async () => {
-    WebHelper.getAsync.mockResolvedValue(recorded);
-    WebHelper.postAsync.mockResolvedValue({ ...recorded, recording: false });
+    WebHelper.getAsync.mockResolvedValueOnce(recorded).mockResolvedValue({ ...recorded, recording: false });
+    WebHelper.postAsync.mockResolvedValue({ status: 200, body: { ...recorded, recording: false } });
     renderWithProviders(<TrafficView />);
 
     fireEvent.click(await screen.findByRole('button', { name: /Stop recording/ }));

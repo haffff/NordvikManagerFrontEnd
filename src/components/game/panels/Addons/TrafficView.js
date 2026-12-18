@@ -116,7 +116,12 @@ export const TrafficView = () => {
   }, []);
 
   const load = React.useCallback(async () => take(await WebHelper.getAsync("traffic")), [take]);
-  const send = async (what) => take(await WebHelper.postAsync(`traffic/${what}`, null));
+  // postAsync answers { status, body } over the data channel (not the body, as getAsync does),
+  // so read the state again after a button rather than taking the answer as the snapshot.
+  const send = async (what) => {
+    try { await WebHelper.postAsync(`traffic/${what}`, null); } catch { /* the reload shows what happened */ }
+    await load();
+  };
 
   React.useEffect(() => {
     mounted.current = true;
