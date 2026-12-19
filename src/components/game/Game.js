@@ -28,6 +28,7 @@ import RequestInputManager from "./RequestInputManager";
 import TargetPickingManager from "./TargetPickingManager";
 import PointRequestManager from "./PointRequestManager";
 import { ActionEndedNotice } from "./actionNotices";
+import { WebRTCBlockedNotice } from "./WebRTCBlockedNotice";
 import PlayerTour from "./tutorial/PlayerTour";
 import LayoutAutoSaveManager from "./LayoutAutoSaveManager";
 import MinimizedWindowsBar from "./MinimizedWindowsBar";
@@ -150,9 +151,11 @@ export const Game = ({ gameID, onExit, centralSessionId, onAuthFailure }) => {
   const [connectionError, setConnectionError] = React.useState(null);
   // GM backend speaks a protocol no deployed player client supports — retrying can't help.
   const [versionMismatch, setVersionMismatch] = React.useState(false);
+  // The browser (a VPN or privacy extension) has WebRTC turned off: WebRTCBlockedNotice says what to do.
+  const [webRTCBlocked, setWebRTCBlocked] = React.useState(false);
   // The connection drops and comes back by itself: once it's open again, an error shown
   // meanwhile is out of date (a version mismatch never gets this far).
-  useReconnectNotice({ onChannelReady: () => setConnectionError(null) });
+  useReconnectNotice({ onChannelReady: () => { setConnectionError(null); setWebRTCBlocked(false); } });
 
   // Initialize custom hooks
   const eventHandlers = useGameEventHandlers({ state: dockState, gameState, CreateLayoutElement });
@@ -206,6 +209,21 @@ export const Game = ({ gameID, onExit, centralSessionId, onAuthFailure }) => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [WebSocketManagerInstance.WebSocketStarted]);
 
+  const retryConnection = () => {
+    resetInitialization();
+    setConnectionError(null);
+    setWebRTCBlocked(false);
+    // No catch-up notice: this reloads the game itself, below.
+    WebSocketManagerInstance.forceReconnect({ resync: false });
+    // forceReconnect() flips WebSocketStarted false→true synchronously
+    // (Close() then Start() in the same tick), so React never observes
+    // an intermediate value and the init effect below (which depends on
+    // that mutable field) never re-fires on its own. Call loadGame()
+    // directly instead of relying on the effect — requests it makes
+    // queue safely until the new data channel opens.
+    loadGame().catch((error) => console.error('Retry: failed to reload game:', error));
+  };
+
   if (!WebSocketManagerInstance.WebSocketStarted) {
     WebSocketManagerInstance.Start(
       centralSessionId,
@@ -214,6 +232,7 @@ export const Game = ({ gameID, onExit, centralSessionId, onAuthFailure }) => {
           onAuthFailure?.();
         } else {
           setVersionMismatch(!!err?.isVersionMismatch);
+          setWebRTCBlocked(!!err?.isWebRTCBlocked);
           setConnectionError(err?.message || 'Connection error');
         }
       },
@@ -290,6 +309,7 @@ export const Game = ({ gameID, onExit, centralSessionId, onAuthFailure }) => {
       <QuickCommandDialog state={dockState} openRef={quickCommandDialogOpenRef} />
       
       {portaledPanels}
+      {webRTCBlocked && <WebRTCBlockedNotice onRetry={retryConnection} />}
       
       {/* WebSocket Status Bar */}
       <Box
@@ -316,19 +336,7 @@ export const Game = ({ gameID, onExit, centralSessionId, onAuthFailure }) => {
                 size="xs"
                 colorPalette="blue"
                 variant="outline"
-                onClick={() => {
-                  resetInitialization();
-                  setConnectionError(null);
-                  // No catch-up notice: this reloads the game itself, below.
-                  WebSocketManagerInstance.forceReconnect({ resync: false });
-                  // forceReconnect() flips WebSocketStarted false→true synchronously
-                  // (Close() then Start() in the same tick), so React never observes
-                  // an intermediate value and the init effect below (which depends on
-                  // that mutable field) never re-fires on its own. Call loadGame()
-                  // directly instead of relying on the effect — requests it makes
-                  // queue safely until the new data channel opens.
-                  loadGame().catch((error) => console.error('Retry: failed to reload game:', error));
-                }}
+                onClick={retryConnection}
               >
                 Retry
               </Button>}

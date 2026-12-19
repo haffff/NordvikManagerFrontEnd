@@ -68,6 +68,8 @@ WebRTCManager.Start(sessionId)
 
 ICE servers (STUN, TURN with credentials): the GM app asks its own GM server first (`GET api/User/ice-servers`, `iceServersViaBackend`), because Central refuses requests from pages that aren't on its own addresses (`CORS_ORIGIN`), as a GM server's page (localhost, a LAN address, its own domain) never is; then Central's `/api/ice-servers` (players and the host build are served from Central); then STUN.
 
+A browser that offers no ICE candidate at all has WebRTC blocked (a VPN or privacy extension's "leak protection"): `WebRTCManager` reports an `isWebRTCBlocked` error right away and `WebRTCBlockedNotice` tells the user what to turn off, while reconnecting goes on. A TURN server over TCP/TLS still gets such browsers through.
+
 Staying connected (`WebRTCManager`):
 - A lost connection (data channel closed, peer connection `failed` for 5 s, or an unanswered heartbeat, `GET /heartbeat` api-request every 5 s) is torn down and re-established by itself with backoff; only after the last attempt does the error (with Retry) show. Requests made meanwhile queue.
 - The GM backend's signaling socket leaving (PEER_LEFT) doesn't close an open channel — the channel runs peer to peer; the GM's new peer id is picked up on PEER_JOINED.
