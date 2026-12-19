@@ -3,8 +3,9 @@ import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { renderWithProviders } from '../../setupTests';
-import { UserManagementDialog } from './UserManagementDialog';
+import { UserManagementDialog, clearCentralProfileCache } from './UserManagementDialog';
 import WebHelper from '../../helpers/WebHelper';
+import CentralWebHelper from '../../helpers/CentralWebHelper';
 import { toaster } from '../ui/toaster';
 
 vi.mock('../../helpers/WebHelper', () => ({
@@ -31,11 +32,13 @@ const bobBan = { centralServerUserId: 'central-bob', bannedAt: '2026-11-01T10:00
 
 // The backend's answers, as getAsync gives them: players by page, and the banned users.
 // (A ban deletes the user's players, so a banned user is never in the player list.)
-function serve({ pages = { 1: [alice] }, total, banned = [bobBan] } = {}) {
+function serve({ pages = { 1: [alice] }, total, banned = [bobBan], profiles } = {}) {
   const count = 10;
   const all = total ?? Object.values(pages).flat().length;
   WebHelper.getAsync.mockImplementation(async (path) => {
     if (path === 'user/getbannedusers') return banned;
+    // A GM server without the route (or with Central away) answers undefined.
+    if (path.startsWith('user/central-profiles')) return profiles ? { profiles } : undefined;
     const page = Number(/page=(\d+)/.exec(path)?.[1] ?? 1);
     return { page, count, total: all, data: pages[page] ?? [] };
   });
@@ -157,5 +160,45 @@ describe('UserManagementDialog moderation actions', () => {
 
     await waitFor(() => expect(playerLoads().at(-1)).toBe('user/getplayers?page=1'));
     expect(screen.queryByText('No players found.')).not.toBeInTheDocument();
+  });
+});
+
+describe('UserManagementDialog names', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    clearCentralProfileCache();
+  });
+
+  it("asks the GM server once for every row's Central name, and shows the nickname", async () => {
+    const carol = { id: 'p2', name: 'Carol', color: '#0f0', centralServerUserId: 'central-carol' };
+    serve({
+      pages: { 1: [alice, carol] },
+      profiles: [
+        { id: 'central-alice', userName: 'alice_acc', nickname: 'Ali' },
+        { id: 'central-carol', userName: 'carol_acc', nickname: null },
+        { id: 'central-bob', userName: 'bob_acc', nickname: null },
+      ],
+    });
+    openDialog();
+
+    expect(await screen.findByText('alice_acc')).toBeInTheDocument();
+    expect(screen.getByText('(Ali)')).toBeInTheDocument();
+    expect(screen.getByText('carol_acc')).toBeInTheDocument();
+    expect(await screen.findByText('bob_acc')).toBeInTheDocument();
+    expect(screen.getByText('alice_acc')).toHaveAttribute('title', 'Central account central-alice');
+    expect(CentralWebHelper.getAsync).not.toHaveBeenCalled();
+    const asked = WebHelper.getAsync.mock.calls.map(([p]) => p).filter((p) => p.startsWith('user/central-profiles'));
+    expect(asked.join(' ')).toContain('central-alice');
+    expect(asked.join(' ')).toContain('central-carol');
+    expect(asked.length).toBeLessThanOrEqual(2); // the players and the banned list load apart
+  });
+
+  it("asks Central itself when the GM server can't, and shows a shortened id when nobody can", async () => {
+    serve();
+    CentralWebHelper.getAsync.mockImplementation(async (path) => (path.includes('central-bob') ? undefined : { userName: 'alice' }));
+    openDialog();
+
+    expect(await screen.findByText('alice')).toBeInTheDocument();
+    expect(await screen.findByText('central-…')).toBeInTheDocument();
   });
 });
