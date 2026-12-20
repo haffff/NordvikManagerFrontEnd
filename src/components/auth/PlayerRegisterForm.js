@@ -4,7 +4,7 @@ import CentralWebHelper from '../../helpers/CentralWebHelper';
 import TokenStore from '../../helpers/TokenStore';
 import { toaster } from '../ui/toaster';
 import { removeUrlParam } from '../../helpers/UrlParamHelper';
-import { AuthErrors, InvalidInvite, CONNECTION_ERROR, refusalMessages, submitOnEnter } from './authForm';
+import { AuthErrors, InvalidInvite, CONNECTION_ERROR, confirmEmailText, refusalMessages, submitOnEnter } from './authForm';
 import { useSignupCheck, HoneypotInput, HONEYPOT_FIELD } from '../../helpers/signupCheck';
 
 // code       — pre-filled invite code from URL (optional)
@@ -69,11 +69,12 @@ export const PlayerRegisterForm = ({ code, requiresCode, onBack, OnSuccess }) =>
 
       TokenStore.clear(); // drops a refresh token an older build stored
       TokenStore.setAccessToken(data.accessToken);
+      const confirmText = confirmEmailText(data);
       toaster.create({
         title: 'Account created.',
-        description: "You're now logged in.",
+        description: ["You're now logged in.", confirmText].filter(Boolean).join(' '),
         type: 'success',
-        duration: 5000,
+        duration: confirmText ? 15000 : 5000,
       });
       // Remove only the "code" parameter — preserve "game"/"rp" (or any other
       // param) so a manual reload right after registering doesn't lose the
