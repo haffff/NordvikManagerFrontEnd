@@ -29,6 +29,10 @@ import {
 } from "../ui/dialog";
 import WebHelper from "../../helpers/WebHelper";
 import { safeExternalUrl } from "../../helpers/safeUrl";
+import { AccountPageLink } from "../auth/authForm";
+
+// Central lists no bigger cover.
+const COVER_MAX_BYTES = 2 * 1024 * 1024;
 
 const EMPTY_FORM = (publicGamesAllowed) => ({
   passwordRequired: false,
@@ -41,6 +45,8 @@ export const CreateNewDialog = ({ OnSuccess, publicGamesAllowed = true }) => {
   const [addons, setAddons]   = React.useState([]);
   const [busy, setBusy]       = React.useState(false);
   const [error, setError]     = React.useState(null);
+  // Central wants the GM's email confirmed first: its account page can mail the link again.
+  const [needsAccount, setNeedsAccount] = React.useState(false);
 
   React.useEffect(() => {
     WebHelper.getAsync("gamelist/GetFeaturedAddons").then((result) => {
@@ -61,6 +67,7 @@ export const CreateNewDialog = ({ OnSuccess, publicGamesAllowed = true }) => {
   const handleOpen = () => {
     setForm(EMPTY_FORM(publicGamesAllowed));
     setError(null);
+    setNeedsAccount(false);
     setOpen(true);
   };
 
@@ -68,6 +75,7 @@ export const CreateNewDialog = ({ OnSuccess, publicGamesAllowed = true }) => {
     if (!form.name?.trim()) { setError("Title is required."); return; }
     setBusy(true);
     setError(null);
+    setNeedsAccount(false);
     WebHelper.post(
       "gamelist/addgame",
       { ...form, addonsSelected },
@@ -76,6 +84,7 @@ export const CreateNewDialog = ({ OnSuccess, publicGamesAllowed = true }) => {
         setBusy(false);
         const body = await resp?.json?.().catch(() => ({}));
         setError(body?.error ?? "Failed to create game. Please try again.");
+        setNeedsAccount(body?.code === "confirm_email");
       }
     );
   };
@@ -97,6 +106,7 @@ export const CreateNewDialog = ({ OnSuccess, publicGamesAllowed = true }) => {
               {error && (
                 <Box p={3} borderRadius="md" bg="red.950" border="1px solid" borderColor="red.700">
                   <Text fontSize="sm" color="red.300">{error}</Text>
+                  {needsAccount && <AccountPageLink mt={2} color="red.200">Open your account page</AccountPageLink>}
                 </Box>
               )}
 
@@ -120,10 +130,16 @@ export const CreateNewDialog = ({ OnSuccess, publicGamesAllowed = true }) => {
                   </Box>
                   <Input
                     mt={2} type="file" size="xs" variant="outline"
-                    accept="image/*"
+                    accept="image/*" aria-label="Cover image file"
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       if (!file) return;
+                      if (file.size > COVER_MAX_BYTES) {
+                        e.target.value = "";
+                        setError("The cover image can have up to 2 MB. Choose a smaller one.");
+                        return;
+                      }
+                      setError(null);
                       const reader = new FileReader();
                       reader.onload = (ev) => set("image", ev.target.result);
                       reader.readAsDataURL(file);
