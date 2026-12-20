@@ -131,6 +131,19 @@ describe('networkSummary', () => {
 
 // The browser version reaches only https sites that allow browser requests: an addon that
 // connects outside may need the local server (a local service, or a site that refuses).
+describe('needsAppVersion', () => {
+  it('gives the version only when the server is known to be older', async () => {
+    const { needsAppVersion } = await import('./addonsBrowse');
+    const addon = { minAppVersion: '0.0.5' };
+    expect(needsAppVersion(addon, { version: '0.0.4' })).toBe('0.0.5');
+    expect(needsAppVersion(addon, { version: '0.0.5-dev.1a2b3c' })).toBeNull();
+    expect(needsAppVersion(addon, { version: '1.0.0' })).toBeNull();
+    expect(needsAppVersion(addon, { version: null })).toBeNull();
+    expect(needsAppVersion(addon, null)).toBeNull();
+    expect(needsAppVersion({}, { version: '0.0.1' })).toBeNull();
+  });
+});
+
 describe('mayNeedLocalServer', () => {
   it('only on the browser version, for an addon that declares outside hosts or whose actions go outside', async () => {
     const { mayNeedLocalServer } = await import('./addonsBrowse');

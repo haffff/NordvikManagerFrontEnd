@@ -1,6 +1,10 @@
-import { screen } from '@testing-library/react';
-import { describe, it, expect } from 'vitest';
+import { screen, fireEvent } from '@testing-library/react';
+import { vi, describe, it, expect } from 'vitest';
 import { renderWithProviders } from '../../setupTests';
+
+const sendCommandMock = vi.fn();
+vi.mock('../../ClientMediator', () => ({ default: { sendCommand: (...args) => sendCommandMock(...args) } }));
+
 import { GenericChatTemplate } from './GenericChatTemplate';
 
 describe('GenericChatTemplate', () => {
@@ -26,6 +30,15 @@ describe('GenericChatTemplate', () => {
   it('renders just the title when there is no message', () => {
     renderWithProviders(<GenericChatTemplate object={{ title: 'Only a title' }} />);
     expect(screen.getByText('Only a title')).toBeInTheDocument();
+  });
+
+  it('shows its button, which runs the action with its arguments once', () => {
+    const actions = [{ label: 'Roll damage', actionName: 'dnd5e/roll_damage', args: { damage: '8d6' } }];
+    renderWithProviders(<GenericChatTemplate object={{ title: 'Fire Breath', message: 'DC 17', actions }} />);
+    const button = screen.getByRole('button', { name: 'Roll damage' });
+    fireEvent.click(button);
+    expect(sendCommandMock).toHaveBeenCalledWith('Action', 'Run', { name: 'dnd5e/roll_damage', args: { damage: '8d6' } });
+    expect(button).toBeDisabled();
   });
 
   it('shows non-text title and message fields as text instead of crashing', () => {

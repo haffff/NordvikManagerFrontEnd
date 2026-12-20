@@ -14,7 +14,7 @@ import DListItemButton from "../../../../uiComponents/base/List/ListItemDetails/
 import DListItemsButtonContainer from "../../../../uiComponents/base/List/DListItemsButtonContainer";
 import DLabel from "../../../../uiComponents/base/Text/DLabel";
 import { safeExternalUrl } from "../../../../../helpers/safeUrl";
-import { alsoInstalls, browseAddons, categoryName, usedCategories, networkSummary, mayNeedLocalServer } from "./addonsBrowse";
+import { alsoInstalls, browseAddons, categoryName, usedCategories, networkSummary, mayNeedLocalServer, needsAppVersion } from "./addonsBrowse";
 import AddonReadme from "./AddonReadme";
 
 // What the registry offers: search, category filter and sort above a list; the selected
@@ -143,6 +143,7 @@ export const BrowseAddonsTab = ({ repository, categories = [], repositoryError, 
             ) : (
               listed.map((addon) => {
                 const { isInstalled, isUpdate, isBusy } = statusOf(addon);
+                const needsApp = needsAppVersion(addon, hostInfo);
                 return (
                   <DListItem
                     key={addon.key}
@@ -160,6 +161,7 @@ export const BrowseAddonsTab = ({ repository, categories = [], repositoryError, 
                         {isInstalled && !isUpdate && <Badge size="sm" colorPalette="green">Installed</Badge>}
                         {addon.builtIn && <BuiltInBadge size="sm" />}
                         {mayNeedLocalServer(addon, hostInfo) && <LocalServerBadge />}
+                        {needsApp && <AppVersionBadge version={needsApp} />}
                         {(addon.categories ?? []).map((c) => (
                           <Badge key={c} size="sm" variant="subtle" colorPalette="teal">{categoryName(c, categories)}</Badge>
                         ))}
@@ -169,8 +171,8 @@ export const BrowseAddonsTab = ({ repository, categories = [], repositoryError, 
                     </Flex>
                     <DListItemsButtonContainer>
                       {isInstalled && !isUpdate && <DListItemButton label="Installed" icon={FaCheck} onClick={() => {}} />}
-                      {isUpdate && <DListItemButton label={isBusy ? "Updating…" : "Update"} icon={FaArrowUp} onClick={() => update(addon)} />}
-                      {!isInstalled && (
+                      {isUpdate && !needsApp && <DListItemButton label={isBusy ? "Updating…" : "Update"} icon={FaArrowUp} onClick={() => update(addon)} />}
+                      {!isInstalled && !needsApp && (
                         <DListItemButton label={isBusy ? "Installing…" : "Install"} icon={FaDownload} onClick={() => !isBusy && install(addon)} />
                       )}
                     </DListItemsButtonContainer>
@@ -218,6 +220,11 @@ const BuiltInBadge = ({ size }) => (
   <Badge size={size} variant="subtle" colorPalette="blue" title="Comes with NordvikManager: installed and updated from the server's own copy">Built in</Badge>
 );
 
+// The addon's newest release needs a newer NordvikManager than this server: it would refuse to install it.
+export const AppVersionBadge = ({ version }) => (
+  <Badge size="sm" colorPalette="red" title={`Update NordvikManager to ${version} or newer to install this version`}>Needs NordvikManager {version}</Badge>
+);
+
 export const NetworkField = ({ addon, hostInfo }) => {
   const summary = networkSummary(addon);
   return (
@@ -233,6 +240,7 @@ export const NetworkField = ({ addon, hostInfo }) => {
 const AddonDetails = ({ addon, categories, alsoInstalled = [], status, hostInfo, onInstall, onUpdate }) => {
   const repositoryUrl = safeExternalUrl(addon.repositoryUrl);
   const releaseUrl = safeExternalUrl(addon.releaseUrl);
+  const needsApp = needsAppVersion(addon, hostInfo);
   return (
     <Box
       data-testid="addon-details"
@@ -252,6 +260,13 @@ const AddonDetails = ({ addon, categories, alsoInstalled = [], status, hostInfo,
           {addon.builtIn && <BuiltInBadge />}
         </Flex>
         {addon.version && <Field label="Version">{addon.version}</Field>}
+        {addon.minAppVersion && (
+          <Field label="Needs">
+            <Text color={needsApp ? "red.300" : undefined}>
+              NordvikManager {addon.minAppVersion} or newer{needsApp ? ` (this is ${hostInfo.version})` : ""}
+            </Text>
+          </Field>
+        )}
         {addon.author && <Field label="Author">{addon.author}</Field>}
         {addon.license && <Field label="License">{addon.license}</Field>}
         <NetworkField addon={addon} hostInfo={hostInfo} />
@@ -281,10 +296,10 @@ const AddonDetails = ({ addon, categories, alsoInstalled = [], status, hostInfo,
         )}
         <Flex gap="8px">
           {!status.isInstalled && (
-            <Button size="sm" colorPalette="teal" loading={status.isBusy} onClick={onInstall}><FaDownload /> Install</Button>
+            <Button size="sm" colorPalette="teal" loading={status.isBusy} disabled={!!needsApp} onClick={onInstall}><FaDownload /> Install</Button>
           )}
           {status.isUpdate && (
-            <Button size="sm" colorPalette="yellow" loading={status.isBusy} onClick={onUpdate}><FaArrowUp /> Update</Button>
+            <Button size="sm" colorPalette="yellow" loading={status.isBusy} disabled={!!needsApp} onClick={onUpdate}><FaArrowUp /> Update</Button>
           )}
         </Flex>
         <Separator />
