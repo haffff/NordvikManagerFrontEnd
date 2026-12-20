@@ -1,6 +1,5 @@
 import { Button, Heading, Input, Stack, Text } from "@chakra-ui/react";
 import React from "react";
-import { toaster } from "../ui/toaster";
 import WebHelper from "../../helpers/WebHelper";
 import { removeUrlParam } from "../../helpers/UrlParamHelper";
 import { AuthErrors, CONNECTION_ERROR, InvalidInvite, refusalMessages, submitOnEnter } from "../auth/authForm";
@@ -12,6 +11,7 @@ export const RegisterForm = ({ code, requiresCode, onBack }) => {
   const [errors, setErrors] = React.useState([]);
   const [loading, setLoading] = React.useState(false);
   const [trap, setTrap] = React.useState("");
+  const [created, setCreated] = React.useState(null); // the server's message once registered
   // Central's signup puzzle, fetched through the GM server and solved while the user types
   // (helpers/signupCheck.js).
   const { getAltcha, renew } = useSignupCheck(() => WebHelper.getAsync("user/SignupChallenge"));
@@ -60,23 +60,30 @@ export const RegisterForm = ({ code, requiresCode, onBack }) => {
         setErrors(response ? await refusalMessages(response, "Registration failed.") : [CONNECTION_ERROR]);
         return;
       }
+      const { message } = (await response.json?.().catch(() => null)) ?? {};
+      setCreated(message || "Your account is ready.");
     } finally {
       setLoading(false);
     }
+  };
 
-    toaster.create({
-      title: "Account created.",
-      description: "We've created your account for you.",
-      type: "success",
-      duration: 9000,
-      isClosable: true,
-    });
-
+  const goToLogin = () => {
     // Remove only the "code" parameter — preserve any other param (e.g. a GM
     // deep-linked "game" id) so it survives this reload.
     removeUrlParam("code");
     window.location.reload();
   };
+
+  // Stays until it is read: it may say to look for a mail.
+  if (created) {
+    return (
+      <Stack gap={4} className="nm_authForm" role="status">
+        <Heading as="h6" size="xs">Account created</Heading>
+        <Text fontSize="sm">{created}</Text>
+        <Button onClick={goToLogin}>Go to login</Button>
+      </Stack>
+    );
+  }
 
   if (codeError) return <InvalidInvite onBack={onBack} />;
 

@@ -30,6 +30,14 @@ export async function refusalMessages(resp, fallback) {
   return [fallback];
 }
 
+/** What to tell someone who just registered about the email they gave (Central's answer). */
+export function confirmEmailText({ pendingEmail, mailSent } = {}) {
+  if (!pendingEmail) return null;
+  return mailSent === false
+    ? `${pendingEmail} still needs confirming, but no mail can be sent to it today. Ask for one later on your account page.`
+    : `We sent a mail to ${pendingEmail}: open its link to confirm the address.`;
+}
+
 /**
  * Enter in a text field sends the form. Not on a button: there Enter already presses it,
  * and the form would be sent twice, or sent by "Back to login".

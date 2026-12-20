@@ -21,6 +21,8 @@ import CentralWebHelper from '../../helpers/CentralWebHelper';
 import WebHelper from '../../helpers/WebHelper';
 import { refusalMessages } from './authForm';
 import { PlayerLoginPanel } from './PlayerLoginPanel';
+import { PlayerRegisterForm } from './PlayerRegisterForm';
+import { toaster } from '../ui/toaster';
 import { LoginPanel } from './LoginPanel';
 import { RegisterForm } from '../gameLobby/RegisterForm';
 import { PlayerApp } from '../PlayerApp';
@@ -50,6 +52,22 @@ describe('refusalMessages', () => {
   it('names a block or a server fault when the answer does not', async () => {
     expect((await refusalMessages(answer(429, null), 'f'))[0]).toMatch(/too many/i);
     expect((await refusalMessages(answer(502, null), 'f'))[0]).toMatch(/server/i);
+  });
+});
+
+describe('player register form', () => {
+  it.each([
+    [{ pendingEmail: 'a@b.pl', mailSent: true }, /logged in.*sent a mail to a@b\.pl/],
+    [{ pendingEmail: 'a@b.pl', mailSent: false }, /no mail can be sent to it today/],
+    [{}, /logged in\.$/],
+  ])('tells about confirming the email: %j', async (body, expected) => {
+    CentralWebHelper.postAsync.mockResolvedValue(answer(201, { accessToken: 't', ...body }));
+    renderWithProviders(<PlayerRegisterForm requiresCode={false} OnSuccess={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /register/i }));
+
+    await waitFor(() => expect(toaster.create).toHaveBeenCalled());
+    expect(toaster.create.mock.calls[0][0].description).toMatch(expected);
   });
 });
 
@@ -100,6 +118,16 @@ describe('GM register form', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /register/i })).not.toBeDisabled());
     submit();
     expect(await screen.findByText(/could not reach the server/i)).toBeInTheDocument();
+  });
+
+  it('once registered, shows what the server says and leads to the login', async () => {
+    WebHelper.postAsync.mockResolvedValue(answer(200, { message: 'We sent a mail to a@b.pl.' }));
+    renderWithProviders(<RegisterForm requiresCode={false} />);
+
+    submit();
+
+    expect(await screen.findByText('We sent a mail to a@b.pl.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /go to login/i })).toBeInTheDocument();
   });
 
   it('says so when the passwords differ', async () => {
