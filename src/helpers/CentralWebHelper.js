@@ -112,7 +112,10 @@ export const CentralWebHelper = {
   },
 
   post: (path, body, onok, onerror, onException) => {
-    fetchWithRefresh(`${BASE_URL}/${path}`, {
+    // A refused login means a wrong password, not an expired token: asking again after a
+    // refresh would count as a second failed try (Central allows 10).
+    const send = path === 'user/login' ? fetch : fetchWithRefresh;
+    send(`${BASE_URL}/${path}`, {
       method: 'POST',
       credentials: 'include',
       headers: DEFAULT_HEADERS,

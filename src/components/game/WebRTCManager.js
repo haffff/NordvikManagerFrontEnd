@@ -16,7 +16,7 @@ import { demoRecorder } from '../../helpers/demoRecorder';
 import CentralWebHelper, { refreshAccessToken } from '../../helpers/CentralWebHelper';
 import { expiresWithin } from '../../helpers/jwtExpiry';
 import { isHostMode, isPlayerMode } from '../../helpers/appMode';
-import { refreshCentralTokenViaBackend } from '../../helpers/gmCentralToken';
+import { refreshCentralTokenViaBackend, iceServersViaBackend } from '../../helpers/gmCentralToken';
 import {
   PROTOCOL_VERSION,
   clientPathForProtocol,
@@ -29,6 +29,10 @@ const CENTRAL_URL = process.env.REACT_APP_CENTRAL_URL || '';
 const FALLBACK_STUN = process.env.REACT_APP_STUN_SERVER || 'stun:stun.l.google.com:19302';
 // Debug switch: relay-only ICE, to verify the TURN path end to end.
 const FORCE_TURN = process.env.REACT_APP_FORCE_TURN === 'true';
+
+// Central's ICE servers for a session (TURN only for a game the caller is in).
+export const iceServersPath = (sessionId) =>
+  sessionId ? `ice-servers?sessionId=${encodeURIComponent(sessionId)}` : 'ice-servers';
 
 // Central's /api/ice-servers already returns an RTCIceServer[] (TURN entries carry
 // short-lived credentials), so it is used as-is; anything unusable falls back to STUN.
@@ -116,6 +120,7 @@ class WebRTCManager {
   _chunkBuffer = new Map(); // chunkId → { parts, received, total } for incoming chunks
   _outgoing = [];           // large messages waiting to be chunked out, oldest first
   _pendingAuth = false;  // prevents concurrent re-authentication loops
+  _webRTCBlocked = false; // the last attempt found WebRTC blocked by the browser
   _iceServers = null;    // populated from /meta before peer connection starts
   _failedTimer = null;   // pending 'WebRTC connection failed' report, cancelled if the connection recovers
   _reconnectTimer = null;    // pending reconnect attempt
@@ -149,6 +154,7 @@ class WebRTCManager {
     this._role = role;
     this._onErrorCallback = onError;
     this._authRetried = false;
+    this._webRTCBlocked = false;
     this.WebSocketStarted = true;  // Set immediately so Game.js proceeds
 
     // Ensure we have a fresh access token for signaling
@@ -160,11 +166,15 @@ class WebRTCManager {
       return;
     }
 
-    // Fetch ICE servers (STUN + TURN with credentials) from the Central Server
-    // Bearer token too: in GM mode there is no Central cookie, only the token from the backend.
-    const result = await CentralWebHelper.getAsync('ice-servers', TokenStore.getAccessToken());
+    // ICE servers (STUN + TURN with credentials). The GM app, served by its GM server, asks
+    // that server first: Central refuses requests from pages that aren't on its own addresses.
+    // Then Central itself (players and the host build are served from Central), with the
+    // Bearer token: in GM mode there is no Central cookie, only the token from the backend.
+    // Both name the session: Central gives TURN credentials only for a game the user is in.
+    const fromBackend = !isPlayerMode() && !isHostMode() ? await iceServersViaBackend(sessionId) : null;
+    const result = fromBackend ?? await CentralWebHelper.getAsync(iceServersPath(sessionId), TokenStore.getAccessToken());
     this._iceServers = iceServersFrom(result, [{ urls: FALLBACK_STUN }]);
-    if (result) this._log('log', `ICE servers loaded: ${describeIceServers(this._iceServers)}`);
+    if (result) this._log('log', `ICE servers loaded${fromBackend ? ' through the GM server' : ''}: ${describeIceServers(this._iceServers)}`);
     else this._log('warn', 'Failed to fetch ICE servers from Central, using fallback STUN');
 
     // Inject this manager into WebRTCWebHelper
@@ -523,7 +533,25 @@ class WebRTCManager {
     throw new Error('Could not refresh the access token right now.');
   }
 
+  // The browser gave no network address to connect from: a VPN or privacy extension (or a browser
+  // setting) has turned WebRTC off. Said at once; reconnecting goes on, as it may be turned back on.
+  _reportBlocked() {
+    this._webRTCBlocked = true;
+    this._log('warn', 'The browser offered no ICE candidates: WebRTC is blocked (a VPN or privacy extension?)');
+    this._handleError(this._blockedError());
+  }
+
+  _blockedError() {
+    const err = new Error('Your browser is blocking the connection (WebRTC). A VPN or privacy extension is the usual cause.');
+    err.isWebRTCBlocked = true;
+    return err;
+  }
+
   async _startPeerConnection() {
+    if (typeof RTCPeerConnection === 'undefined') { // turned off altogether (e.g. in Firefox's about:config)
+      this._reportBlocked();
+      return;
+    }
     this._log('log', `Creating RTCPeerConnection with ${this._iceServers?.length ?? 0} ICE server(s)`);
     const pc = new RTCPeerConnection({
       iceServers: this._iceServers ?? [{ urls: FALLBACK_STUN }],
@@ -563,13 +591,18 @@ class WebRTCManager {
 
     dc.onmessage = (event) => this._handleChannelMessage(event);
 
+    let offered = 0; // this attempt's candidates (_iceSentCount runs on across attempts)
     pc.onicecandidate = ({ candidate }) => {
+      if (candidate?.candidate) offered++; // an empty one only marks the end
       if (candidate && this._gmPeerId) {
         this._iceSentCount++;
         this._log('log', `ICE candidate sent to GM backend (#${this._iceSentCount})`);
         this._signaling.sendIceCandidate({ targetPeerId: this._gmPeerId, candidate });
       } else if (!candidate) {
         this._log('log', `ICE gathering complete — sent=${this._iceSentCount} received=${this._iceReceivedCount}`);
+        // Forced relay without a working TURN server offers none either: not the browser's doing.
+        if (offered === 0 && !FORCE_TURN && this._pc === pc && !this.isChannelReady()) this._reportBlocked();
+        else this._webRTCBlocked = false;
       }
     };
 
@@ -842,7 +875,9 @@ class WebRTCManager {
     this._resyncOnOpen = true;
     if (this._reconnectAttempts >= RECONNECT_DELAYS_MS.length) {
       this._reconnectAttempts = 0;
-      this._handleError(new Error('Lost the connection to the game. Retry, or reload the page.'));
+      this._handleError(this._webRTCBlocked
+        ? this._blockedError()
+        : new Error('Lost the connection to the game. Retry, or reload the page.'));
       return;
     }
     const delay = RECONNECT_DELAYS_MS[this._reconnectAttempts++];

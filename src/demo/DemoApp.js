@@ -12,7 +12,7 @@ import { pickFixture } from './demoFixtures';
 // or the mock game until there is a recording (DemoTransport + DemoServer). Either the GM's or a player's view; nothing is saved.
 
 const TOUR_KEY = 'nm_tour_player_v1';
-const DOCS_URL = 'https://nordvikmanager.pl/user-guide/';
+const DOCS_URL = 'https://nordvikmanager.xyz/user-guide/';
 
 const roleFromUrl = () => (new URLSearchParams(window.location.search).get('role') === 'player' ? 'player' : 'gm');
 

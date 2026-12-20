@@ -16,12 +16,13 @@ export const BUILTIN_VARIABLES = [
 ];
 
 // Names referenced by tokens: %name%, %name.path[0].x%, %q:{name}.prop%, %q:{name.path}.prop%.
+// %% is a percent sign (%%hp%% is the text %hp%), as the server reads it.
 export function extractVariableRefs(text) {
   if (typeof text !== "string" || !text.includes("%")) return [];
   const names = [];
   const add = (n) => { if (n && !names.includes(n)) names.push(n); };
-  for (const m of text.matchAll(/%([A-Za-z_]\w*)(?:\.\w+|\[\d+\])*%/g)) add(m[1]);
-  for (const m of text.matchAll(/%q:\{([A-Za-z_]\w*)(?:\.\w+|\[\d+\])*\}/g)) add(m[1]);
+  for (const m of text.matchAll(/%%|%([A-Za-z_]\w*)(?:\.\w+|\[\d+\])*%/g)) add(m[1]);
+  for (const m of text.matchAll(/%%|%q:\{([A-Za-z_]\w*)(?:\.\w+|\[\d+\])*\}/g)) add(m[1]);
   return names;
 }
 

@@ -80,7 +80,7 @@ export const ACTION_TEMPLATES = [
       }),
       step("RollDice", "Pick one", { DiceString: "1d%poolSize%", OutputVariable: "pick", SimpleOutput: true }),
       step("RunScript", "The picked card", { Output: "", Script: "return { picked: vars.pool[Number(vars.pick) - 1] };" }),
-      step("CreateCard", "A copy of it", { Name: "%picked.name%", TemplateId: "%picked.id%", Output: "copy" }),
+      step("Card", "A copy of it", { Operation: "Create", Name: "%picked.name%", TemplateId: "%picked.id%", Output: "copy" }),
       step("DeleteProperty", "The copy isn't one to pick from", { ParentId: "%copy%", PropertyName: "monster" }),
       step("RunClientCommand", "Its token where the map was clicked", {
         Panel: "BattleMap_token", Command: "CreateToken", Player: "%playerId%",

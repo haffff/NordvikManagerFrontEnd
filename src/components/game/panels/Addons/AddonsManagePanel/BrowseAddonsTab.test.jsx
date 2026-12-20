@@ -39,6 +39,31 @@ describe('BrowseAddonsTab', () => {
     expect(within(screen.getAllByTestId('addon-row')[2]).getByText('Tools')).toBeInTheDocument();
   });
 
+  // Basics ships with the server, not the registry: the server lists it as builtIn, and a game
+  // that has it sees it installed (or an update when the server ships a newer copy).
+  it('shows a built-in addon as built in, installed or with an update', () => {
+    const basics = { key: 'basics', name: 'Basics', version: '0.1.5', description: 'Tokens and notes', builtIn: true };
+    const { unmount } = renderTab({ repository: [basics, ...repository], addons: [{ key: 'basics', version: '0.1.5' }] });
+    const row = () => screen.getAllByTestId('addon-row').find((r) => within(r).queryByText('Basics'));
+    expect(within(row()).getByText('Built in')).toBeInTheDocument();
+    expect(within(row()).getByText('Installed')).toBeInTheDocument();
+    unmount();
+
+    renderTab({ repository: [basics, ...repository], addons: [{ key: 'basics', version: '0.1.4' }] });
+    expect(within(row()).getByText('Update available')).toBeInTheDocument();
+  });
+
+  it('says when an addon needs a newer NordvikManager, and offers no install', async () => {
+    const user = userEvent.setup();
+    renderTab({ repository: [{ ...repository[2], minAppVersion: '0.0.5' }], hostInfo: { kind: 'server', version: '0.0.4' } });
+    expect(screen.getByText('Needs NordvikManager 0.0.5')).toBeInTheDocument();
+
+    await user.click(screen.getByTestId('addon-row'));
+    const details = within(screen.getByTestId('addon-details'));
+    expect(details.getByText('NordvikManager 0.0.5 or newer (this is 0.0.4)')).toBeInTheDocument();
+    expect(details.getByRole('button', { name: 'Install' })).toBeDisabled();
+  });
+
   it('filters by category and searches descriptions', async () => {
     const user = userEvent.setup();
     renderTab();

@@ -20,8 +20,13 @@ import { GiGears } from "@react-icons/all-files/gi/GiGears";
 import DTreeListItem from "../../uiComponents/base/List/DTreeListItem";
 import { useResync } from "../../../helpers/resync";
 
-// Right-click on a card: addon items in "cards_item" get the card's id as %cardId%.
-const CARD_ADDON_MENU = { viewId: "cards_item", context: (card) => ({ cardId: card?.id }) };
+// Right-click on a card: addon items in "cards_item" get the card's id as %cardId%; on a
+// folder, those in "cards_folder" get %folderId%, %folderName% and %itemIds%.
+const CARD_ADDON_MENU = {
+  viewId: "cards_item",
+  context: (card) => ({ cardId: card?.id, cardName: card?.name ?? "" }),
+  folderViewId: "cards_folder",
+};
 
 export const CardsPanel = ({ state }) => {
   const [panels, setPanels] = React.useState([]);
@@ -70,11 +75,12 @@ export const CardsPanel = ({ state }) => {
 
   const loadData = React.useCallback(async () => {
     let cards = await WebHelper.getAsync("materials/getcards");
-    setPanels(cards);
+    // No answer: keep what is shown (the status bar says the server is slow).
+    if (cards) setPanels(cards);
     let currentPlayer = ClientMediator.sendCommand("Game", "GetCurrentPlayer", {}, true);
     // Everyone: the server only returns the templates this player can read.
     let templates = await WebHelper.getAsync("materials/gettemplatesfull");
-    setTemplates(templates ?? []);
+    if (templates) setTemplates(templates);
     setCurrentPlayer(currentPlayer);
   }, []);
 

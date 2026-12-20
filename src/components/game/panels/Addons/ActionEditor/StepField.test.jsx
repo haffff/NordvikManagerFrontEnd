@@ -106,3 +106,21 @@ describe('StepField boolean default', () => {
     expect(screen.getByRole('checkbox')).toBeChecked();
   });
 });
+
+// A step's own fixed choices ([Options] on the backend, e.g. the Map step's Operation) are
+// offered as they are, whatever the argument's type.
+describe('StepField options from the step', () => {
+  it("offers the argument's options", () => {
+    renderWithProviders(
+      <StepField arg={{ name: 'Operation', type: 'string', options: ['Create', 'Update', 'Show'] }}
+        value="" onChange={vi.fn()} variables={[]} knownNames={[]} />
+    );
+
+    fireEvent.focus(screen.getByRole('textbox'));
+
+    for (const label of ['Create', 'Update', 'Show']) {
+      expect(screen.getByText(label)).toBeInTheDocument();
+    }
+    expect(screen.getByPlaceholderText(/pick one, or type a %variable%/)).toBeInTheDocument();
+  });
+});

@@ -1,14 +1,15 @@
 import * as React from 'react';
-import { Box, Button, Heading, Input, Stack, Text } from '@chakra-ui/react';
+import { Button, Heading, Input, Stack, Text } from '@chakra-ui/react';
 import CentralWebHelper from '../../helpers/CentralWebHelper';
 import TokenStore from '../../helpers/TokenStore';
 import { toaster } from '../ui/toaster';
 import { removeUrlParam } from '../../helpers/UrlParamHelper';
+import { AuthErrors, InvalidInvite, CONNECTION_ERROR, confirmEmailText, refusalMessages, submitOnEnter } from './authForm';
 import { useSignupCheck, HoneypotInput, HONEYPOT_FIELD } from '../../helpers/signupCheck';
 
 // code       — pre-filled invite code from URL (optional)
 // requiresCode — whether the server demands an invite code
-// onBack     — back-to-login handler (shown when no code in URL)
+// onBack     — back-to-login handler
 // OnSuccess  — called after successful registration
 export const PlayerRegisterForm = ({ code, requiresCode, onBack, OnSuccess }) => {
   const [form, setForm] = React.useState({ inviteCode: code ?? '' });
@@ -22,14 +23,19 @@ export const PlayerRegisterForm = ({ code, requiresCode, onBack, OnSuccess }) =>
   // Pre-validate invite code if one was passed via URL
   React.useEffect(() => {
     if (!code) return;
-    CentralWebHelper.getAsync(`user/CheckRegistrationKey?key=${code}`)
-      .then((resp) => setCodeValid(resp !== undefined))
-      .catch(() => setCodeValid(false));
+    // Only Central's 400 says the code is bad; when it can't be asked, registering will tell.
+    CentralWebHelper.getNoResp(
+      `user/CheckRegistrationKey?key=${encodeURIComponent(code)}`,
+      () => setCodeValid(true),
+      (resp) => { if (resp?.status === 400) setCodeValid(false); },
+      () => {}
+    );
   }, [code]);
 
   const setField = (field, value) => setForm((f) => ({ ...f, [field]: value }));
 
   const onSubmit = async () => {
+    if (loading) return;
     setErrors([]);
     if (form.password !== form.confirmPassword) {
       setErrors(['Passwords do not match.']);
@@ -51,27 +57,24 @@ export const PlayerRegisterForm = ({ code, requiresCode, onBack, OnSuccess }) =>
         [HONEYPOT_FIELD]: trap,
         ...(altcha ? { altcha } : {}),
       });
-      if (!resp) { renew(); setErrors(['Connection error. Please try again.']); return; }
-
-      const data = await resp.json().catch(() => ({}));
+      if (!resp) { renew(); setErrors([CONNECTION_ERROR]); return; }
 
       if (!resp.ok) {
         renew(); // the answer counted for this try
-        setErrors(
-          data.errors
-            ? data.errors.map((e) => e.msg)
-            : [data.error ?? 'Registration failed.']
-        );
+        setErrors(await refusalMessages(resp, 'Registration failed.'));
         return;
       }
 
+      const data = await resp.json().catch(() => ({}));
+
       TokenStore.clear(); // drops a refresh token an older build stored
       TokenStore.setAccessToken(data.accessToken);
+      const confirmText = confirmEmailText(data);
       toaster.create({
         title: 'Account created.',
-        description: "You're now logged in.",
+        description: ["You're now logged in.", confirmText].filter(Boolean).join(' '),
         type: 'success',
-        duration: 5000,
+        duration: confirmText ? 15000 : 5000,
       });
       // Remove only the "code" parameter — preserve "game"/"rp" (or any other
       // param) so a manual reload right after registering doesn't lose the
@@ -84,28 +87,18 @@ export const PlayerRegisterForm = ({ code, requiresCode, onBack, OnSuccess }) =>
   };
 
   if (code && codeValid === false) {
-    return (
-      <Box display="flex" justifyContent="center" alignItems="center" height="100vh">
-        <Heading as="h6" size="xs" color="red.400">
-          Invitation link is invalid or has expired.
-        </Heading>
-      </Box>
-    );
+    return <InvalidInvite onBack={onBack} />;
   }
 
   return (
     <form
-      onKeyUp={(e) => { if (e.key === 'Enter') onSubmit(); }}
+      onKeyUp={submitOnEnter(onSubmit)}
       onSubmit={(e) => e.preventDefault()}
       className="nm_authForm"
     >
       <HoneypotInput value={trap} onChange={setTrap} />
       <Stack spacing={4}>
-        {errors.length > 0 && (
-          <Box color="red.400" fontSize="sm">
-            {errors.map((msg, i) => <Text key={i}>{msg}</Text>)}
-          </Box>
-        )}
+        <AuthErrors messages={errors} />
 
         <Heading as="h6" size="xs">Username</Heading>
         <Input
@@ -133,6 +126,7 @@ export const PlayerRegisterForm = ({ code, requiresCode, onBack, OnSuccess }) =>
           placeholder="Email"
           onInput={(e) => setField('email', e.target.value)}
         />
+        <Text fontSize="xs" color="gray.400">Only used to reset a forgotten password.</Text>
 
         {/* Show invite code field only when the server requires it */}
         {requiresCode && (
@@ -154,7 +148,7 @@ export const PlayerRegisterForm = ({ code, requiresCode, onBack, OnSuccess }) =>
 
         {onBack && (
           <Button variant="ghost" size="sm" onClick={onBack}>
-            Back to login
+            {code ? 'I already have an account' : 'Back to login'}
           </Button>
         )}
       </Stack>

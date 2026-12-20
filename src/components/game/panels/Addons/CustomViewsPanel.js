@@ -27,6 +27,14 @@ import { useResyncKey } from "../../../../helpers/resync";
 
 // ── Module-level constants ────────────────────────────────────────────────────
 
+// Right-click on a view: addon items in "views_item" get %viewId% and its %viewKey% (what
+// ShowView takes); on a folder, those in "views_folder" get %folderId%, %folderName%, %itemIds%.
+const VIEW_ADDON_MENU = {
+  viewId: "views_item",
+  context: (v) => ({ viewId: v?.id, viewKey: v?.key ?? "", viewName: v?.name ?? "" }),
+  folderViewId: "views_folder",
+};
+
 const EDITABLE_DICT = [
   { key: "name", label: "UI Name", type: "string" },
   { key: "key", label: "Key", type: "string" },
@@ -228,6 +236,7 @@ export const CustomViewsPanel = ({ gameDataRef, state }) => {
               withAddItem
               onAddItem={handleAdd}
               addRowLabel="New view"
+              addonMenu={VIEW_ADDON_MENU}
               refreshRef={treeRefreshRef}
               estimatedRowHeight={44}
               onSelect={(sel) => { if (sel?.itemRef) openView(sel.itemRef); }}

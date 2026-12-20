@@ -62,12 +62,13 @@ vi.mock('../../helpers/WebRTCWebHelper', () => ({
   default: webRTCWebHelperMock,
 }));
 
-const { appModeMock, gmRefreshMock } = vi.hoisted(() => ({
+const { appModeMock, gmRefreshMock, gmIceMock } = vi.hoisted(() => ({
   appModeMock: { player: true, host: false },
   gmRefreshMock: vi.fn(),
+  gmIceMock: vi.fn(async () => null),
 }));
 vi.mock('../../helpers/appMode', () => ({ isPlayerMode: () => appModeMock.player, isHostMode: () => appModeMock.host }));
-vi.mock('../../helpers/gmCentralToken', () => ({ refreshCentralTokenViaBackend: gmRefreshMock }));
+vi.mock('../../helpers/gmCentralToken', () => ({ refreshCentralTokenViaBackend: gmRefreshMock, iceServersViaBackend: gmIceMock }));
 
 const { protocolMock } = vi.hoisted(() => ({
   protocolMock: {
@@ -697,6 +698,29 @@ describe('WebRTCManager', () => {
       expect(signalingState.authenticate).toHaveBeenCalled();
     });
 
+    // A VPN extension's WebRTC blocking: gathering ends without one candidate.
+    it('says at once that the browser blocks WebRTC when it offers no candidates, and keeps trying', async () => {
+      pc.onicecandidate({ candidate: null });
+
+      expect(onError).toHaveBeenCalledWith(expect.objectContaining({ isWebRTCBlocked: true }));
+      setState('failed');
+      await vi.advanceTimersByTimeAsync(5_000);
+      await afterReconnectDelay();
+      expect(signalingState.cycle).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not call WebRTC blocked when candidates were offered', () => {
+      pc.onicecandidate({ candidate: { candidate: 'candidate:1 1 udp 1 10.0.0.2 5000 typ host' } });
+      pc.onicecandidate({ candidate: null });
+      expect(onError).not.toHaveBeenCalled();
+    });
+
+    it('says WebRTC is blocked when the browser has no RTCPeerConnection', async () => {
+      globalThis.RTCPeerConnection = undefined;
+      await WebRTCManagerInstance._startPeerConnection();
+      expect(onError).toHaveBeenCalledWith(expect.objectContaining({ isWebRTCBlocked: true }));
+    });
+
     it('reconnects when an open data channel closes, and starts a new peer connection', async () => {
       open();
       drop();
@@ -901,8 +925,35 @@ describe('WebRTCManager', () => {
       await WebRTCManagerInstance.Start('session-1', vi.fn());
 
       // GM mode has no Central cookie, only the in-memory token handed over by the backend.
-      expect(centralWebHelperMock.getAsync).toHaveBeenCalledWith('ice-servers', 'fake-access-token');
+      expect(centralWebHelperMock.getAsync).toHaveBeenCalledWith('ice-servers?sessionId=session-1', 'fake-access-token');
       expect(WebRTCManagerInstance._iceServers).toEqual(turnConfig.iceServers);
+      expect(gmIceMock).not.toHaveBeenCalled(); // a player page is on Central's address
+    });
+
+    describe('in the GM app', () => {
+      beforeEach(() => { appModeMock.player = false; gmIceMock.mockReset(); });
+      afterEach(() => { appModeMock.player = true; });
+
+      it('asks its GM server first, and not Central', async () => {
+        gmIceMock.mockResolvedValueOnce(turnConfig);
+        centralWebHelperMock.getAsync.mockClear();
+        WebRTCManagerInstance.Close();
+        await WebRTCManagerInstance.Start('session-1', vi.fn());
+
+        expect(WebRTCManagerInstance._iceServers).toEqual(turnConfig.iceServers);
+        expect(centralWebHelperMock.getAsync).not.toHaveBeenCalledWith(expect.stringMatching(/^ice-servers/), expect.anything());
+        expect(gmIceMock).toHaveBeenCalledWith('session-1');
+      });
+
+      it('asks Central when its GM server gives none', async () => {
+        gmIceMock.mockResolvedValueOnce(null);
+        centralWebHelperMock.getAsync.mockResolvedValueOnce(turnConfig);
+        WebRTCManagerInstance.Close();
+        await WebRTCManagerInstance.Start('session-1', vi.fn());
+
+        expect(centralWebHelperMock.getAsync).toHaveBeenCalledWith('ice-servers?sessionId=session-1', 'fake-access-token');
+        expect(WebRTCManagerInstance._iceServers).toEqual(turnConfig.iceServers);
+      });
     });
 
     it('falls back to STUN when the request fails or returns nothing', () => {

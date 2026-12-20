@@ -17,7 +17,7 @@ describe('AboutDialog', () => {
     open();
     expect(await screen.findByText(/Powered by/)).toBeInTheDocument();
     const link = screen.getByRole('link', { name: 'NordvikManager' });
-    expect(link).toHaveAttribute('href', 'https://nordvikmanager.pl');
+    expect(link).toHaveAttribute('href', 'https://nordvikmanager.xyz');
   });
 
   it('names the license and links to the source', async () => {

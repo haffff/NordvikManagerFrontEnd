@@ -6,6 +6,7 @@ import { FaStepBackward } from "@react-icons/all-files/fa/FaStepBackward";
 import { FaStepForward } from "@react-icons/all-files/fa/FaStepForward";
 import { FaStop } from "@react-icons/all-files/fa/FaStop";
 import DListItemButton from "../../uiComponents/base/List/ListItemDetails/DListItemButton";
+import AddonContextMenu from "../../uiComponents/base/DDItems/AddonContextMenu";
 import themeColors from "../../../helpers/themeColors";
 
 const CONCURRENT = 1;
@@ -43,8 +44,22 @@ export const NowPlaying = ({ playlists, playback, onPlay, onPause, onStop, onNex
         const state = playback[playlist.id];
         const { current, next, canSkip } = describePlayback(playlist, state);
         const playing = state.status === "playing";
+        // Right-click: addon items in "playlists_playing" get the playlist and the track it
+        // plays (resourceId is empty while it plays all its tracks at once).
+        const sequential = Number(state.mode) !== CONCURRENT;
+        const index = state.index ?? 0;
         return (
-          <Flex key={playlist.id} align="center" gap="8px" px="8px" py="6px">
+          <AddonContextMenu
+            key={playlist.id}
+            viewId="playlists_playing"
+            asChild
+            context={() => ({
+              playlistId: playlist.id, playlistName: playlist.name ?? "",
+              resourceId: sequential ? (state.trackOrder?.[index] ?? "") : "",
+              trackIndex: sequential ? index : "", status: state.status ?? "",
+            })}
+          >
+          <Flex align="center" gap="8px" px="8px" py="6px">
             <Box flex={1} minW={0}>
               <Text fontSize="10px" color="gray.500" truncate>{playlist.name}{playing ? "" : " (paused)"}</Text>
               <Text fontSize="sm" truncate title={current}>{current}</Text>
@@ -59,6 +74,7 @@ export const NowPlaying = ({ playlists, playback, onPlay, onPause, onStop, onNex
               <DListItemButton icon={FaStop} label="Stop" onClick={() => onStop(playlist)} />
             </HStack>
           </Flex>
+          </AddonContextMenu>
         );
       })}
     </Box>

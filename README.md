@@ -14,7 +14,7 @@ All custom env vars must be prefixed `REACT_APP_` (a holdover from the app's Cre
 
 - `REACT_APP_BASE_URL` — host of the backend you want to use, without protocol (mind the CORS!). Leave empty if running from a backend-served build.
 - `REACT_APP_PROTOCOL` — `"http://"` or `"https://"`. Leave empty for a backend-served build.
-- `REACT_APP_CENTRAL_URL` — URL of the [Central server](https://github.com/haffff/NordvikManager-Central) used for login and WebRTC signaling. Point at a local instance for dev, or `nordvikmanager.pl` for production auth.
+- `REACT_APP_CENTRAL_URL` — URL of the [Central server](https://github.com/haffff/NordvikManager-Central) used for login and WebRTC signaling. Point at a local instance for dev, or `nordvikmanager.xyz` for production auth.
 - `REACT_APP_MODE` — `"gm"` or `"player"`. Usually left unset in favor of the `start_gm`/`start_player` scripts below.
 - `REACT_APP_STUN_SERVER` — optional; fallback STUN server used when the Central server's ICE config (`/api/ice-servers`, incl. TURN) can't be fetched. Defaults to `stun:stun.l.google.com:19302`.
 - `REACT_APP_FORCE_TURN` — optional; `"true"` makes the player connect through the TURN relay only (`iceTransportPolicy: 'relay'`), for testing a TURN setup.
@@ -96,7 +96,7 @@ flowchart TB
 
 ### Addon communication
 
-Addon-authored code runs inside a sandboxed iframe — the app's own `public/sandbox.html` (`sandbox="allow-scripts"`, null origin) — and can *only* talk to the rest of the app through **[CardAPI](src/CardAPI.js)**: call `CardAPI.Properties.*`, `CardAPI.Resources.*`, `CardAPI.ClientMediator.*`, `CardAPI.FireAction(...)`, etc. from inside the sandbox and it takes care of getting the request to the right place (with an allowlist enforced on the host side). The full reference for addon authors is in the [Addon guide → Cards](https://nordvikmanager.pl/addon-guide/cards/card-api); this README just covers where things fit.
+Addon-authored code runs inside a sandboxed iframe — the app's own `public/sandbox.html` (`sandbox="allow-scripts"`, null origin) — and can *only* talk to the rest of the app through **[CardAPI](src/CardAPI.js)**: call `CardAPI.Properties.*`, `CardAPI.Resources.*`, `CardAPI.ClientMediator.*`, `CardAPI.FireAction(...)`, etc. from inside the sandbox and it takes care of getting the request to the right place (with an allowlist enforced on the host side). The full reference for addon authors is in the [Addon guide → Cards](https://nordvikmanager.xyz/addon-guide/cards/card-api); this README just covers where things fit.
 
 Two trusted host panels create a sandbox like this:
 - **`CardPanel`** — a card *instance* created from a Template (see `TemplatesPanel`, where card Templates are authored/managed).

@@ -57,4 +57,14 @@ describe('isArgVisible', () => {
     expect(isArgVisible(title, { PrintToChat: true }, [])).toBe(true);
     expect(isArgVisible(title, { PrintToChat: false }, [])).toBe(false);
   });
+
+  it('several conditions must all hold', () => {
+    const all = [{ name: 'Operation', default: 'Add' }, shape];
+    const toward = { name: 'Toward', conditionField: 'Operation', conditionValue: 'Add',
+      conditions: [{ field: 'Operation', value: 'Add' }, { field: 'Shape', value: 'line|cone' }] };
+    expect(isArgVisible(toward, { Operation: 'Add', Shape: 'cone' }, all)).toBe(true);
+    expect(isArgVisible(toward, { Operation: 'Add', Shape: 'rect' }, all)).toBe(false);
+    expect(isArgVisible(toward, { Operation: 'Update', Shape: 'cone' }, all)).toBe(false);
+    expect(isArgVisible(toward, { Shape: 'line' }, all)).toBe(true);
+  });
 });

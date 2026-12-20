@@ -3,6 +3,7 @@ import { Button, HStack, Input } from "@chakra-ui/react";
 import Subscribable from "../uiComponents/base/Subscribable";
 import ClientMediator from "../../ClientMediator";
 import { ActiveTransportManager } from "../../helpers/transport";
+import { REQUEST_CLOSED, noticeRequestClosed } from "./actionNotices";
 import {
   DialogRoot,
   DialogContent,
@@ -20,6 +21,8 @@ import {
  * `inputToken`. When `showDialog` is true this shows a built-in modal so the player can
  * answer with no addon frontend — a text box, or a button per option when the step has
  * Options; the answer goes back over the auth-free `input_value` command.
+ * When the action stops waiting (request_closed: time ran out, or it was stopped) the
+ * question is dropped, shown or queued, and the player is told why.
  *
  * Also registers a ClientMediator method so addons can answer programmatically:
  *   ClientMediator.sendCommandAsync("Game", "RespondToRequestInput", { inputToken, value })
@@ -77,6 +80,20 @@ export const RequestInputManager = () => {
     else showItem(item);
   }, [showItem]);
 
+  // The server took a question back: drop it unanswered (shown → next one) and say why.
+  const onClosed = React.useCallback((resp) => {
+    const token = resp?.inputToken;
+    if (token == null) return;
+    if (currentRef.current?.inputToken === token) {
+      showItem(queueRef.current.shift() ?? null);
+    } else {
+      const before = queueRef.current.length;
+      queueRef.current = queueRef.current.filter((item) => item.inputToken !== token);
+      if (queueRef.current.length === before) return; // not one of ours (a pick, an addon's)
+    }
+    noticeRequestClosed(resp.data?.reason);
+  }, [showItem]);
+
   // Programmatic responder for addons — registered on the "Game" panel.
   React.useEffect(() => {
     ClientMediator.register({
@@ -115,6 +132,7 @@ export const RequestInputManager = () => {
   return (
     <>
       <Subscribable commandPrefix="request_input" onMessage={onMessage} />
+      <Subscribable commandPrefix={REQUEST_CLOSED} onMessage={onClosed} />
       <DialogRoot
         open={!!current}
         onOpenChange={(e) => {

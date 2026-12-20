@@ -39,18 +39,58 @@ import {
   PaginationRoot,
 } from "../ui/pagination";
 
-// ─── Central profile cache ────────────────────────────────────────────────────
-// Module-level so cache survives re-renders within a session.
+// ─── Central profiles ─────────────────────────────────────────────────────────
+// The rows' names come from Central, asked through the GM server in one request for all the
+// rows shown together (GET user/central-profiles?ids=): Central refuses requests from pages
+// that aren't on its own addresses, as a GM server's page never is. A GM server that can't
+// answer (older, or Central away) leaves each row to ask Central itself, which works where the
+// page is Central's (the host build). Module-level, so it survives reopening the dialog.
 
-const _profileCache = {};
+const _profileCache = new Map(); // centralUserId → Promise<profile | null>
+let _batch = null;               // ids waiting for the next request
+const MAX_IDS_PER_REQUEST = 100; // the GM server's (and Central's) limit
 
-async function fetchCentralProfile(centralUserId) {
-  if (_profileCache[centralUserId] !== undefined) return _profileCache[centralUserId];
-  const data = await CentralWebHelper.getAsync(
-    `user/profile?userId=${encodeURIComponent(centralUserId)}`
-  );
-  _profileCache[centralUserId] = data ?? null;
-  return _profileCache[centralUserId];
+const askCentralDirectly = async (id) =>
+  (await CentralWebHelper.getAsync(`user/profile?userId=${encodeURIComponent(id)}`)) ?? null;
+
+async function askThroughServer(ids) {
+  const found = new Map();
+  for (let i = 0; i < ids.length; i += MAX_IDS_PER_REQUEST) {
+    const part = ids.slice(i, i + MAX_IDS_PER_REQUEST);
+    const result = await WebHelper.getAsync(`user/central-profiles?ids=${part.map(encodeURIComponent).join(",")}`);
+    if (!Array.isArray(result?.profiles)) return null;
+    for (const profile of result.profiles) found.set(profile.id, profile);
+  }
+  return found;
+}
+
+function fetchCentralProfile(centralUserId) {
+  if (_profileCache.has(centralUserId)) return _profileCache.get(centralUserId);
+  if (!_batch) {
+    // Rows mount together: collect their ids until this task ends, then ask once.
+    const batch = (_batch = new Map());
+    setTimeout(async () => {
+      _batch = null;
+      const ids = [...batch.keys()];
+      const found = await askThroughServer(ids);
+      for (const id of ids) {
+        const resolve = batch.get(id);
+        // Answered: an id Central left out isn't an account (any more).
+        if (found) resolve(found.get(id) ?? null);
+        else askCentralDirectly(id).then(resolve, () => resolve(null));
+      }
+    }, 0);
+  }
+  const promise = new Promise((resolve) => _batch.set(centralUserId, resolve));
+  _profileCache.set(centralUserId, promise);
+  // Not cached when it failed, so reopening the dialog asks again.
+  promise.then((profile) => { if (!profile) _profileCache.delete(centralUserId); });
+  return promise;
+}
+
+/** Only for tests: forget the names asked so far. */
+export function clearCentralProfileCache() {
+  _profileCache.clear();
 }
 
 // Why a moderation request failed: the server's own message if it sent one
@@ -71,9 +111,8 @@ async function failureReason(resp) {
 
 const sentence = (text) => (/[.!?…]$/.test(text) ? text : `${text}.`);
 
-// The account's name on the central server: null while loading, a shortened id if the
-// profile can't be loaded.
-function useCentralUsername(centralUserId) {
+// The account's Central profile: undefined while loading, null when it can't be loaded.
+function useCentralProfile(centralUserId) {
   const [profile, setProfile] = React.useState(undefined); // undefined = loading, null = failed
 
   React.useEffect(() => {
@@ -82,13 +121,30 @@ function useCentralUsername(centralUserId) {
     return () => { alive = false; };
   }, [centralUserId]);
 
-  return (
-    profile?.username ??
-    profile?.userName ??
-    profile?.name ??
-    (profile === null ? centralUserId.slice(0, 8) + "…" : null)
-  );
+  return profile;
 }
+
+const profileName = (profile) => profile?.userName ?? profile?.username ?? profile?.name ?? null;
+
+// The account's name on the central server: null while loading, a shortened id if the
+// profile can't be loaded.
+function centralUsername(profile, centralUserId) {
+  if (profile === undefined) return null;
+  return profileName(profile) ?? centralUserId.slice(0, 8) + "…";
+}
+
+// A row's name: the Central user name, the nickname after it when it has one, the whole
+// id on hover.
+const CentralName = ({ profile, centralUserId, ...textProps }) => {
+  if (profile === undefined) return <Spinner size="xs" />;
+  const nickname = profileName(profile) && profile.nickname && profile.nickname !== profileName(profile) ? profile.nickname : null;
+  return (
+    <Text as="span" title={`Central account ${centralUserId}`} {...textProps}>
+      {centralUsername(profile, centralUserId)}
+      {nickname && <Text as="span" color="gray.400" fontWeight="normal"> ({nickname})</Text>}
+    </Text>
+  );
+};
 
 function centralProfileUrl(centralUserId) {
   const centralRoot = CentralWebHelper.BaseUrl.replace(/\/api$/, "");
@@ -149,7 +205,8 @@ const PlayerRow = React.memo(({ player, onKick }) => (
 // ─── UserAccordionItem ────────────────────────────────────────────────────────
 
 const UserAccordionItem = React.memo(({ centralUserId, players, onKick, onRemove, onBan }) => {
-  const username = useCentralUsername(centralUserId);
+  const profile = useCentralProfile(centralUserId);
+  const username = centralUsername(profile, centralUserId);
 
   const charLabel = `${players.length} character${players.length !== 1 ? "s" : ""}`;
 
@@ -166,7 +223,7 @@ const UserAccordionItem = React.memo(({ centralUserId, players, onKick, onRemove
             whiteSpace="nowrap"
             fontSize="sm"
           >
-            {username === null ? <Spinner size="xs" /> : username}
+            <CentralName profile={profile} centralUserId={centralUserId} />
           </Text>
           <HStack gap={1} mr={1} flexShrink={0}>
             <Badge size="sm" colorPalette="gray">{charLabel}</Badge>
@@ -221,7 +278,8 @@ const UserAccordionItem = React.memo(({ centralUserId, players, onKick, onRemove
 // ─── BannedUserRow ────────────────────────────────────────────────────────────
 
 const BannedUserRow = React.memo(({ ban, onUnban }) => {
-  const username = useCentralUsername(ban.centralServerUserId);
+  const profile = useCentralProfile(ban.centralServerUserId);
+  const username = centralUsername(profile, ban.centralServerUserId);
   const since = ban.bannedAt ? new Date(ban.bannedAt) : null;
 
   return (
@@ -229,7 +287,7 @@ const BannedUserRow = React.memo(({ ban, onUnban }) => {
       <HStack gap={2} minW={0}>
         <Icon as={FaBan} color="red.400" flexShrink={0} boxSize="12px" />
         <Text fontSize="sm" fontWeight="medium">
-          {username === null ? <Spinner size="xs" /> : username}
+          <CentralName profile={profile} centralUserId={ban.centralServerUserId} />
         </Text>
         {since && !Number.isNaN(since.getTime()) && (
           <Text fontSize="xs" color="gray.500">banned {since.toLocaleDateString()}</Text>

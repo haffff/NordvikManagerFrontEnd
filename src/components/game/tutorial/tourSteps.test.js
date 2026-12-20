@@ -29,7 +29,7 @@ describe('player tour steps', () => {
     expect(PLAYER_TOUR_STEPS[0].target).toBeUndefined();
     const last = PLAYER_TOUR_STEPS[PLAYER_TOUR_STEPS.length - 1];
     expect(last.target).toBeUndefined();
-    expect(last.text).toMatch(/nordvikmanager\.pl\/user-guide/);
+    expect(last.text).toMatch(/nordvikmanager\.xyz\/user-guide/);
   });
 
   it('every other step points at a panel or a data-tour target', () => {

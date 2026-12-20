@@ -14,6 +14,8 @@ import CommandFactory from '../../../BattleMap/Factories/CommandFactory';
 import { ActiveTransportManager as WebSocketManagerInstance } from '../../../../helpers/transport';
 import DropDownMenu from '../../../uiComponents/base/DDItems/DropDownMenu';
 import DropDownItem from '../../../uiComponents/base/DDItems/DropDownItem';
+import AddonMenuItems from '../../../uiComponents/base/DDItems/AddonMenuItems';
+import { setMenuContext } from '../../../uiComponents/base/DDItems/menuItemsStore';
 import ClientMediator from '../../../../ClientMediator';
 import CollectionSyncer from '../../../uiComponents/base/CollectionSyncer';
 import Subscribable from '../../../uiComponents/base/Subscribable';
@@ -25,6 +27,8 @@ import UtilityHelper from '../../../../helpers/UtilityHelper';
 import { Tooltip } from '../../../ui/tooltip';
 import SwitchMapSubmenu from '../ContextMenus/SwitchMapSubmenu';
 import { useResyncKey } from '../../../../helpers/resync';
+import { FaFingerprint } from '@react-icons/all-files/fa/FaFingerprint';
+import { copyId } from '../../../../helpers/copyId';
 
 export const BattleMapsMenu = ({ state, maps, onCreateBmModalRef }) => {
     const [battleMaps, setBattleMaps] = React.useState(undefined);
@@ -181,7 +185,13 @@ export const BattleMapsMenu = ({ state, maps, onCreateBmModalRef }) => {
             {battleMaps.map(x => {
                 const isOpen = openedBattleMapIds.has(x.id);
                 return (
-                    <DropDownMenu key={x.id} submenu={true} width={200} name={x.name} icon={isOpen ? <FaCheckCircle style={{ color: 'var(--chakra-colors-green-400)' }} /> : undefined}>
+                    <DropDownMenu key={x.id} submenu={true} width={200} name={x.name} icon={isOpen ? <FaCheckCircle style={{ color: 'var(--chakra-colors-green-400)' }} /> : undefined}
+                        // Addon items in "battlemaps_item" (at the end) get this battle map and its map.
+                        onOpen={() => setMenuContext("battlemaps_item", {
+                            battleMapId: x.id, battleMapName: x.name ?? "",
+                            // The map it shows now, when it's open here; else the one it was saved with.
+                            mapId: (isOpen && ClientMediator.sendCommand('BattleMap', 'GetSelectedMap', { contextId: x.id })?.id) || x.mapId || "",
+                        })}>
                         {isOpen ? (
                             <DropDownItem width={200} name={"Already open"} icon={<FaCheckCircle />} onClick={() => {}} />
                         ) : (
@@ -207,6 +217,10 @@ export const BattleMapsMenu = ({ state, maps, onCreateBmModalRef }) => {
                         {canEditGame && (
                             <BattleMapPermissionsSubmenu bmId={x.id} />
                         )}
+                        {canEditGame && (
+                            <DropDownItem width={200} name={"Copy id"} icon={<FaFingerprint />} onClick={() => copyId(x.id)} />
+                        )}
+                        <AddonMenuItems viewId="battlemaps_item" />
                     </DropDownMenu>
                 );
             })}

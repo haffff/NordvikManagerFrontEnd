@@ -1,14 +1,16 @@
 import * as React from 'react';
-import { Stack, Heading, Input, Button, Link } from '@chakra-ui/react';
+import { Stack, Heading, Input, Button } from '@chakra-ui/react';
 import CentralWebHelper from '../../helpers/CentralWebHelper';
 import TokenStore from '../../helpers/TokenStore';
 import UtilityHelper from '../../helpers/UtilityHelper';
 import { toaster } from '../ui/toaster';
+import { AuthErrors, ForgotPasswordLink, refusalMessages, submitOnEnter } from './authForm';
 
 export const PlayerLoginPanel = ({ OnSuccess, onRegister }) => {
   const [form, setForm] = React.useState({});
   const [loading, setLoading] = React.useState(false);
-  const [error, setError] = React.useState(false);
+  const [errors, setErrors] = React.useState([]);
+  const error = errors.length > 0;
   // Central's account page offers "Forgot your password?" when it can mail a reset link.
   const [passwordRecovery, setPasswordRecovery] = React.useState(false);
 
@@ -20,11 +22,10 @@ export const PlayerLoginPanel = ({ OnSuccess, onRegister }) => {
     return () => { alive = false; };
   }, []);
 
-  const profileUrl = `${CentralWebHelper.BaseUrl.replace(/\/api$/, '')}/profile`;
-
   const onSubmit = () => {
+    if (loading) return;
     setLoading(true);
-    setError(false);
+    setErrors([]);
     CentralWebHelper.post(
       'user/login',
       // Central keeps the refresh token in an httpOnly cookie (never in page storage).
@@ -35,8 +36,8 @@ export const PlayerLoginPanel = ({ OnSuccess, onRegister }) => {
         setLoading(false);
         OnSuccess();
       },
-      () => {
-        setError(true);
+      async (resp) => {
+        setErrors(await refusalMessages(resp, 'Signing in failed. Check your username and password.'));
         setLoading(false);
       },
       () => {
@@ -48,11 +49,12 @@ export const PlayerLoginPanel = ({ OnSuccess, onRegister }) => {
 
   return (
     <form
-      onKeyUp={(e) => { if (e.key === 'Enter') onSubmit(); }}
+      onKeyUp={submitOnEnter(onSubmit)}
       onSubmit={(e) => e.preventDefault()}
       className="nm_authForm"
     >
       <Stack spacing={4} borderColor={error ? 'tomato' : 'gray.200'}>
+        <AuthErrors messages={errors} />
         <Heading as="h6" size="xs">Login</Heading>
         <Input
           placeholder="Username"
@@ -70,11 +72,7 @@ export const PlayerLoginPanel = ({ OnSuccess, onRegister }) => {
           Login
         </Button>
 
-        {passwordRecovery && (
-          <Link href={profileUrl} target="_blank" rel="noopener noreferrer" fontSize="sm" alignSelf="center">
-            Forgot your password?
-          </Link>
-        )}
+        <ForgotPasswordLink available={passwordRecovery} />
 
         {onRegister && (
           <Button variant="ghost" size="sm" onClick={onRegister}>

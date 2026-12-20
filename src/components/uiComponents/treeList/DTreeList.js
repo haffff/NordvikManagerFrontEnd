@@ -14,6 +14,9 @@ import { FaCopy } from '@react-icons/all-files/fa/FaCopy';
 import { FaFileExport } from '@react-icons/all-files/fa/FaFileExport';
 import { FaFileImport } from '@react-icons/all-files/fa/FaFileImport';
 import { FaFolderOpen } from '@react-icons/all-files/fa/FaFolderOpen';
+import { FaFingerprint } from '@react-icons/all-files/fa/FaFingerprint';
+import { copyId } from '../../../helpers/copyId';
+import { usePermissions } from '../../../contexts/PermissionsContext';
 import { toaster } from '../../ui/toaster';
 import { duplicateEntity } from '../../../helpers/entityTransfer';
 import { ExportJsonDialog, ImportJsonDialog } from './TransferDialogs';
@@ -81,18 +84,33 @@ const FolderLabel = React.memo(({ id, name, icon, color, treeId, node, actions, 
         </DListItem>
     );
 
+    // Addon items for the list's folder location (addonMenu.folderViewId), e.g. "cards_folder".
+    const folderViewId = actions?.getAddonMenu()?.folderViewId;
+    const addonItems = React.useSyncExternalStore(
+        subscribeMenuItems,
+        () => (folderViewId ? getMenuItems(folderViewId) : NO_ADDON_ITEMS)
+    );
+
     // Right-click gives access to the same folder actions as the top toolbar —
     // gated by the same canEditFolders permission the toolbar uses.
-    if (!actions?.canEditFolders()) return content;
+    const canEdit = Boolean(actions?.canEditFolders());
+    if (!canEdit && !addonItems.length) return content;
 
     return (
-        <MenuRoot onOpenChange={(d) => { if (d.open) actions.onSelect(node); }}>
+        <MenuRoot onOpenChange={(d) => {
+            if (!d.open) return;
+            actions.onSelect(node);
+            if (folderViewId) setMenuContext(folderViewId, actions.getFolderContext(node));
+        }}>
             <MenuContextTrigger>{content}</MenuContextTrigger>
             <MenuContent>
-                <DropDownItem name="Create Folder Here" icon={FaPlus} onClick={() => actions.onCreateFolderHere(node)} />
-                <DropDownItem name="Edit Folder" icon={FaEdit} onClick={() => actions.onEditFolder(node)} />
-                <DropDownItem name="Delete Folder" icon={FaMinusCircle} onClick={() => actions.onDeleteFolder(node)} />
-                <DropDownItem name="Delete All" icon={FaTrashAlt} onClick={() => actions.onDeleteAllFolder(node)} />
+                {canEdit && <>
+                    <DropDownItem name="Create Folder Here" icon={FaPlus} onClick={() => actions.onCreateFolderHere(node)} />
+                    <DropDownItem name="Edit Folder" icon={FaEdit} onClick={() => actions.onEditFolder(node)} />
+                    <DropDownItem name="Delete Folder" icon={FaMinusCircle} onClick={() => actions.onDeleteFolder(node)} />
+                    <DropDownItem name="Delete All" icon={FaTrashAlt} onClick={() => actions.onDeleteAllFolder(node)} />
+                </>}
+                {folderViewId && <AddonMenuItems viewId={folderViewId} separator={canEdit} />}
             </MenuContent>
         </MenuRoot>
     );
@@ -134,8 +152,10 @@ const NO_ADDON_ITEMS = Object.freeze([]);
 
 /** Wraps a leaf row's label so right-click shows the same edit actions the
  * toolbar renders via onGenerateEditButtons for the currently selected item,
- * plus any addon items for the list's addonMenu location (Add Menu Item). */
+ * plus any addon items for the list's addonMenu location (Add Menu Item), and for
+ * GMs "Copy id" (for an action's MapId, CardId, ... field or a script). */
 const LeafLabelContextMenu = React.memo(({ node, entity, actions, children }) => {
+    const { canEditGame } = usePermissions();
     const addonMenu = actions?.getAddonMenu();
     const addonItems = React.useSyncExternalStore(
         subscribeMenuItems,
@@ -143,6 +163,9 @@ const LeafLabelContextMenu = React.memo(({ node, entity, actions, children }) =>
     );
     const buttons = actions?.getEditButtons(entity);
     const items = buttons ? buttonsToMenuItems(buttons) : [];
+    if (canEditGame && entity?.id) {
+        items.push(<DropDownItem key="__copy_id" name="Copy id" icon={<FaFingerprint />} onClick={() => copyId(entity.id)} />);
+    }
     if (!items.length && !addonItems.length) return children;
 
     return (
@@ -154,7 +177,7 @@ const LeafLabelContextMenu = React.memo(({ node, entity, actions, children }) =>
             <MenuContextTrigger>{children}</MenuContextTrigger>
             <MenuContent>
                 {items}
-                {addonMenu?.viewId && <AddonMenuItems viewId={addonMenu.viewId} />}
+                {addonMenu?.viewId && <AddonMenuItems viewId={addonMenu.viewId} separator={items.length > 0} />}
             </MenuContent>
         </MenuRoot>
     );
@@ -249,8 +272,10 @@ export const DTreeList = ({
     onRefresh,
     canEditFolders,
     estimatedRowHeight,
-    // Optional { viewId, context: (entity) => variables }: a menu location addons can add
-    // right-click items to (Add Menu Item), e.g. "cards_item" for the Cards panel.
+    // Optional { viewId, context: (entity) => variables, folderViewId }: menu locations
+    // addons can add right-click items to (Add Menu Item), e.g. "cards_item" for a card in
+    // the Cards panel and "cards_folder" for a folder there. A folder's items get
+    // folderId, folderName and itemIds (every item in it, subfolders included).
     addonMenu,
     // What the tree holds for Duplicate / Export JSON / Import JSON ("map", "card",
     // "template", "view", "playlist", "soundboard"; see helpers/entityTransfer.js). Offered
@@ -275,6 +300,8 @@ export const DTreeList = ({
     const [selection, setSelection] = React.useState({ ids: new Set(), anchorId: null });
     const [filter,    setFilter]    = React.useState("");
     const [loading,   setLoading]   = React.useState(false);
+    // The last load got no answer (time ran out, the connection went): offer a retry.
+    const [loadFailed, setLoadFailed] = React.useState(false);
     const [openIds, setOpen, pruneOpen] = useRememberedOpenFolders(entityType);
 
     // ── stable refs ────────────────────────────────────────────────────────────
@@ -342,6 +369,15 @@ export const DTreeList = ({
         getEditButtons:    (entity) => editButtonsRef.current(entity),
         canEditFolders:    () => canEditFoldersRef.current,
         getAddonMenu:      () => addonMenuRef.current,
+        // What a folder's addon menu items get: the folder, and the ids of the items in it
+        // (subfolders included) that this list shows.
+        getFolderContext:  (node) => {
+            const shown = new Set((itemsRef.current ?? []).map(x => x?.id));
+            const itemIds = collectDescendants(node?.id, treeItemsRef.current)
+                .filter(x => !x.isFolder && shown.has(x.targetId))
+                .map(x => x.targetId);
+            return { folderId: node?.id, folderName: node?.name ?? "", itemIds };
+        },
     }).current;
 
     // ── tree ───────────────────────────────────────────────────────────────────
@@ -369,13 +405,17 @@ export const DTreeList = ({
     const fetchTree = React.useCallback(() => {
         if (!entityTypeRef.current) return;
         setLoading(true);
+        setLoadFailed(false);
+        const failed = () => { setLoading(false); setLoadFailed(true); };
         WebHelper.get(
             `battlemap/getTree?entityType=${entityTypeRef.current}`,
             (response) => {
                 setLoading(false);
                 setTreeItems(Array.isArray(response) ? response : []);
             },
-            () => setLoading(false),
+            failed,
+            // No answer at all (timeout, connection reset): without this the spinner never stopped.
+            failed,
         );
     }, []);
 
@@ -710,11 +750,23 @@ export const DTreeList = ({
                 <SearchInput value={filter} onChange={v => setFilter(v)} />
             </Box>
 
+            {loadFailed && treeItems.length > 0 && !loading && (
+                <HStack mx="4px" mb="4px" px="8px" py="2px" gap="8px" flexShrink={0} borderWidth="1px" borderColor="orange.700" borderRadius="sm">
+                    <Text fontSize="xs" color="orange.300" flex={1}>Couldn't refresh: this may be out of date.</Text>
+                    <Button size="2xs" variant="outline" onClick={fetchTree}>Retry</Button>
+                </HStack>
+            )}
+
             <Flex id={treeId} flex={1} minH={0} direction="column">
                 {loading && !treeItems.length ? (
                     <Flex align="center" justify="center" gap="8px" py="24px" color="gray.500">
                         <Spinner size="sm" />
                         <Text fontSize="sm">Loading…</Text>
+                    </Flex>
+                ) : loadFailed && !treeItems.length ? (
+                    <Flex direction="column" align="center" justify="center" gap="8px" py="24px" color="gray.500">
+                        <Text fontSize="sm">Couldn't load this list.</Text>
+                        <Button size="xs" variant="outline" onClick={fetchTree}>Retry</Button>
                     </Flex>
                 ) : (
                     <TreeView
