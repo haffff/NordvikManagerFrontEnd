@@ -26,9 +26,11 @@ export async function refreshCentralTokenViaBackend() {
 // only answers pages on its own addresses, and a GM server's page (localhost, a LAN address,
 // its own domain) isn't one. Resolves Central's answer ({ iceServers, ttl }), or null when the
 // backend couldn't give it (an older backend, no Central login, Central unreachable).
-export async function iceServersViaBackend() {
+// sessionId names the game's Central session: Central gives TURN only for a game the user is in.
+export async function iceServersViaBackend(sessionId) {
   try {
-    const resp = await fetch(`${WebHelper.ApiAddress}/user/ice-servers`, { credentials: 'include' });
+    const query = sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : '';
+    const resp = await fetch(`${WebHelper.ApiAddress}/user/ice-servers${query}`, { credentials: 'include' });
     if (!resp.ok) return null;
     const data = await resp.json().catch(() => null);
     return Array.isArray(data?.iceServers) && data.iceServers.length ? data : null;

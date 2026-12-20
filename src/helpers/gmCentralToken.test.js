@@ -59,6 +59,14 @@ describe('iceServersViaBackend', () => {
     expect(init).toMatchObject({ credentials: 'include' });
   });
 
+  it('names the session, which TURN credentials are for', async () => {
+    const fetchMock = vi.fn(async () => new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await iceServersViaBackend('session 1');
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/user\/ice-servers\?sessionId=session%201$/);
+  });
+
   it('is null when the backend has none to give', async () => {
     for (const respond of [
       async () => new Response('{}', { status: 404 }), // an older backend
