@@ -12,6 +12,8 @@ export const PlayerApp = () => {
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
   const [isInvitationRequired, setIsInvitationRequired] = useState(true); // safe default
   const [showRegister, setShowRegister] = useState(false);
+  // An invite link opens the register form; whoever has an account goes on to the login.
+  const [usingInvite, setUsingInvite] = useState(true);
 
   const [inviteCode] = useState(() => {
     const params = new URLSearchParams(window.location.search);
@@ -62,12 +64,13 @@ export const PlayerApp = () => {
 
   if (loggedIn) return <PlayerMainApp autoGameId={gameId} requiresPassword={requiresPassword} onAuthRequired={handleAuthRequired} />;
 
-  // Invite link in URL → always show register form (regardless of isInvitationRequired)
-  if (inviteCode) {
+  // Invite link in URL → register form first (regardless of isInvitationRequired)
+  if (inviteCode && usingInvite) {
     return (
       <PlayerRegisterForm
         code={inviteCode}
         requiresCode={true}
+        onBack={() => setUsingInvite(false)}
         OnSuccess={() => setLoggedIn(true)}
       />
     );

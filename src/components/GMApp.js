@@ -12,7 +12,10 @@ export const GMApp = () => {
   const [loggedIn, setLoggedIn] = useState(false);
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
   const [isInvitationRequired, setIsInvitationRequired] = useState(true);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [showRegister, setShowRegister] = useState(false);
+  // An invite link opens the register form; whoever has an account goes on to the login.
+  const [usingInvite, setUsingInvite] = useState(true);
 
   const [inviteCode] = useState(() => {
     const urlParams = new URLSearchParams(window.location.search);
@@ -25,6 +28,7 @@ export const GMApp = () => {
         setIsInvitationRequired(meta.isInvitationRequired);
         CentralSettings.loadMeta(meta);
       }
+      setPasswordRecovery(meta?.passwordRecovery === true);
     });
 
     WebHelper.getNoResp(
@@ -47,10 +51,10 @@ export const GMApp = () => {
     );
   }
 
-  if (inviteCode) return <RegisterForm code={inviteCode} requiresCode={true} />;
   if (loggedIn) return <MainApp onAuthRequired={() => { TokenStore.clear(); setLoggedIn(false); }} />;
+  if (inviteCode && usingInvite) return <RegisterForm code={inviteCode} requiresCode={true} onBack={() => setUsingInvite(false)} />;
   if (showRegister) return <RegisterForm requiresCode={isInvitationRequired} onBack={() => setShowRegister(false)} />;
-  return <LoginPanel OnSuccess={() => setLoggedIn(true)} onRegister={() => setShowRegister(true)} />;
+  return <LoginPanel OnSuccess={() => setLoggedIn(true)} onRegister={() => setShowRegister(true)} passwordRecovery={passwordRecovery} />;
 };
 
 export default GMApp;

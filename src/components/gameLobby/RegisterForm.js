@@ -1,77 +1,67 @@
-import { Box, Button, Center, Heading, Input, Stack } from "@chakra-ui/react";
+import { Button, Heading, Input, Stack, Text } from "@chakra-ui/react";
 import React from "react";
 import { toaster } from "../ui/toaster";
 import WebHelper from "../../helpers/WebHelper";
 import { removeUrlParam } from "../../helpers/UrlParamHelper";
+import { AuthErrors, CONNECTION_ERROR, InvalidInvite, refusalMessages, submitOnEnter } from "../auth/authForm";
 import { useSignupCheck, HoneypotInput, HONEYPOT_FIELD } from "../../helpers/signupCheck";
 
-export const RegisterForm = ({ OnSuccess, code, requiresCode, onBack }) => {
+export const RegisterForm = ({ code, requiresCode, onBack }) => {
   const [form, setForm] = React.useState({ inviteCode: code });
-  const [error, setError] = React.useState(false);
   const [codeError, setCodeError] = React.useState(false);
-  const [errorMessage, setErrorMessage] = React.useState("");
+  const [errors, setErrors] = React.useState([]);
+  const [loading, setLoading] = React.useState(false);
   const [trap, setTrap] = React.useState("");
   // Central's signup puzzle, fetched through the GM server and solved while the user types
   // (helpers/signupCheck.js).
   const { getAltcha, renew } = useSignupCheck(() => WebHelper.getAsync("user/SignupChallenge"));
 
-  const precheckRegistrationCode = async () => {
-    if (!code) {
-      return false;
-    }
-
-    let response = await WebHelper.getAsync(
-      "user/CheckRegistrationKey?key=" + code
-    );
-
-    if (!response) {
-      setCodeError(true);
-      return false;
-    }
-
-    return true;
-  };
-
   React.useEffect(() => {
-    precheckRegistrationCode();
-  }, []);
+    if (!code) return;
+    // Only a 400 says the code is bad; when the server can't be asked, registering will tell.
+    WebHelper.getNoResp(
+      `user/CheckRegistrationKey?key=${encodeURIComponent(code)}`,
+      () => {},
+      (resp) => { if (resp?.status === 400) setCodeError(true); },
+      () => {}
+    );
+  }, [code]);
 
   const setField = (field, value) => {
-    setForm({ ...form, [field]: value });
+    setForm((f) => ({ ...f, [field]: value }));
   };
 
   const onFormSubmit = async () => {
+    if (loading) return;
+    setErrors([]);
     if (form.password !== form.confirmPassword) {
-      setError(true);
+      setErrors(["Passwords do not match."]);
       return;
     }
 
-    let altcha;
+    setLoading(true);
     try {
-      altcha = await getAltcha();
-    } catch (e) {
-      setErrorMessage([e.message]);
-      return;
-    }
+      let altcha;
+      try {
+        altcha = await getAltcha();
+      } catch (e) {
+        setErrors([e.message]);
+        return;
+      }
 
-    let response = await WebHelper.postAsync("user/register", {
-      ...form,
-      [HONEYPOT_FIELD]: trap,
-      ...(altcha ? { altcha } : {}),
-    });
+      const response = await WebHelper.postAsync("user/register", {
+        ...form,
+        [HONEYPOT_FIELD]: trap,
+        ...(altcha ? { altcha } : {}),
+      });
 
-    let data = await response.json();
-
-    if (response.status !== 200) renew(); // the answer counted for this try
-
-    if (response.status === 401 || response.status === 400) {
-      setErrorMessage(data.message?.split("\r\n"));
-      return;
-    }
-
-    if (response.status !== 200) {
-      setErrorMessage(["An error occurred. Please try again later."]);
-      return;
+      if (response?.status !== 200) {
+        renew(); // the answer counted for this try
+        setErrors(response ? await refusalMessages(response, "Registration failed.") : [CONNECTION_ERROR]);
+        return;
+      }
+    } finally {
+      setLoading(false);
     }
 
     toaster.create({
@@ -88,35 +78,17 @@ export const RegisterForm = ({ OnSuccess, code, requiresCode, onBack }) => {
     window.location.reload();
   };
 
-  if (codeError) {
-    return (
-      <Center alignItems={"center"} height={"100vh"}>
-        <Heading as="h6" size="xs">
-          Registration code is invalid
-        </Heading>
-      </Center>
-    );
-  }
+  if (codeError) return <InvalidInvite onBack={onBack} />;
 
   return (
     <form
-      onKeyUp={(e) => {
-        if (e.key == "Enter") {
-          onFormSubmit();
-        }
-      }}
-      onSubmit={() => {}}
+      onKeyUp={submitOnEnter(onFormSubmit)}
+      onSubmit={(e) => e.preventDefault()}
       className="nm_authForm"
     >
-      {errorMessage && (
-        <Box margin={15} as="h6" size="xs" color="red.500">
-          {errorMessage.map((x) => (
-            <div>{x}</div>
-          ))}
-        </Box>
-      )}
       <HoneypotInput value={trap} onChange={setTrap} />
-      <Stack spacing={4} borderColor={error ? "tomato" : "gray.200"}>
+      <Stack spacing={4}>
+        <AuthErrors messages={errors} />
         <Heading as="h6" size="xs">
           Login
         </Heading>
@@ -149,7 +121,7 @@ export const RegisterForm = ({ OnSuccess, code, requiresCode, onBack }) => {
         />
 
         <Heading as="h6" size="xs">
-          Email
+          Email (optional)
         </Heading>
         <Input
           pr="4.5rem"
@@ -158,6 +130,7 @@ export const RegisterForm = ({ OnSuccess, code, requiresCode, onBack }) => {
           placeholder="Enter email"
           onInput={(input) => setField("email", input.target.value)}
         />
+        <Text fontSize="xs" color="gray.400">Only used to reset a forgotten password.</Text>
 
         {requiresCode && (
           <>
@@ -175,10 +148,10 @@ export const RegisterForm = ({ OnSuccess, code, requiresCode, onBack }) => {
             />
           </>
         )}
-        <Button onClick={onFormSubmit}>Register</Button>
+        <Button loading={loading} onClick={onFormSubmit}>Register</Button>
         {onBack && (
           <Button variant="ghost" size="sm" onClick={onBack}>
-            Back to login
+            {code ? "I already have an account" : "Back to login"}
           </Button>
         )}
       </Stack>
