@@ -2,6 +2,7 @@ import * as React from "react";
 import {
   Badge,
   Box,
+  Button,
   Flex,
   Icon,
   IconButton,
@@ -14,6 +15,7 @@ import { BasePanel } from "../../../uiComponents/base/BasePanel";
 import { JSONTree } from "react-json-tree";
 import { FaBroom } from "@react-icons/all-files/fa/FaBroom";
 import { FaBug } from "@react-icons/all-files/fa/FaBug";
+import { FaExchangeAlt } from "@react-icons/all-files/fa/FaExchangeAlt";
 import { FaEye } from "@react-icons/all-files/fa/FaEye";
 import { FaPlay } from "@react-icons/all-files/fa/FaPlay";
 import { FaSkull } from "@react-icons/all-files/fa/FaSkull";
@@ -26,6 +28,7 @@ import { Tooltip } from "../../../ui/tooltip";
 import Subscribable from "../../../uiComponents/base/Subscribable";
 import DockableHelper from "../../../../helpers/DockableHelper";
 import LookupPanel from "./LookupPanel";
+import { TrafficView } from "./TrafficView";
 import { ActiveTransportManager as WebSocketManagerInstance } from "../../../../helpers/transport";
 import { ResizeDivider, useDragResize } from "../../../uiComponents/ResizeDivider";
 import { ActiveWebHelper as WebHelper } from "../../../../helpers/transport";
@@ -518,6 +521,7 @@ export const DebugConsolePanel = ({ state, actionName: initialActionName }) => {
   const [debugEnabled,     setDebugEnabled    ] = React.useState(false);  const [lastMessage,      setLastMessage     ] = React.useState(undefined);
   const [actionName,       setActionName      ] = React.useState(initialActionName ?? "");
   const [inputArguments,   setInputArguments  ] = React.useState("");
+  const [showTraffic,      setShowTraffic     ] = React.useState(false); // the Traffic tab instead of the message columns
 
   // Scroll-to-bottom refs for each column
   const incomingEndRef = React.useRef(null);
@@ -703,7 +707,24 @@ export const DebugConsolePanel = ({ state, actionName: initialActionName }) => {
               DEBUG ON
             </Badge>
           )}
+
+          {/* Traffic tab: what goes over the connections (no debug mode needed) */}
+          <Tooltip content={showTraffic ? "Back to the messages" : "What goes over the game's connections"} openDelay={300}>
+            <Button
+              size="sm"
+              variant={showTraffic ? "solid" : "outline"}
+              aria-pressed={showTraffic}
+              borderColor={showTraffic ? CLR_BLUE : BORDER_CLR}
+              color={showTraffic ? CLR_BLUE : "var(--nordvik-text-color)"}
+              bg={showTraffic ? "rgb(30,40,55)" : "transparent"}
+              onClick={() => setShowTraffic((v) => !v)}
+            >
+              <Icon as={FaExchangeAlt} /> {showTraffic ? "Messages" : "Traffic"}
+            </Button>
+          </Tooltip>
         </Flex>
+
+        {showTraffic ? <TrafficView /> : <>
 
         {/* ── Debug step status bar (shown only when paused on a step) ──────── */}
         {debugEnabled && lastMessage && (
@@ -899,6 +920,7 @@ export const DebugConsolePanel = ({ state, actionName: initialActionName }) => {
           </Flex>
 
         </Flex>
+        </>}
       </Flex>
     </BasePanel>
   );
