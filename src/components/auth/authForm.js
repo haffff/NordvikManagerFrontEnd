@@ -53,17 +53,21 @@ export const AuthErrors = ({ messages }) =>
     </Box>
   ) : null;
 
-/** To Central's account page, which mails reset links (`available`: /api/meta passwordRecovery). */
-export const ForgotPasswordLink = ({ available }) => {
-  const centralRoot = CentralWebHelper.BaseUrl?.replace(/\/api$/, '');
+/** To the account page on Central, in a new tab; nothing where its address isn't known. */
+export const AccountPageLink = ({ children, ...props }) => {
+  const centralRoot = CentralWebHelper.BaseUrl?.replace(/\/api$/, '') ?? '';
   // Relative only where Central serves the page itself: the player client and the browser host.
-  if (!available || (!centralRoot && !isPlayerMode() && !isHostMode())) return null;
+  if (!centralRoot && !isPlayerMode() && !isHostMode()) return null;
   return (
-    <Link href={`${centralRoot}/profile`} target="_blank" rel="noopener noreferrer" fontSize="sm" alignSelf="center">
-      Forgot your password?
+    <Link href={`${centralRoot}/profile`} target="_blank" rel="noopener noreferrer" fontSize="sm" {...props}>
+      {children}
     </Link>
   );
 };
+
+/** To Central's account page, which mails reset links (`available`: /api/meta passwordRecovery). */
+export const ForgotPasswordLink = ({ available }) =>
+  available ? <AccountPageLink alignSelf="center">Forgot your password?</AccountPageLink> : null;
 
 /** Instead of the register form, for an invite link Central refused. It may be one the visitor used up themselves. */
 export const InvalidInvite = ({ onBack }) => (
