@@ -7,7 +7,7 @@
 /** Bump the version when the tour changes enough that everyone should see it again. */
 export const TOUR_STORAGE_KEY = 'nm_tour_player_v1';
 
-const PLAYER_GUIDE_URL = 'https://nordvikmanager.pl/user-guide/';
+const PLAYER_GUIDE_URL = 'https://nordvikmanager.xyz/user-guide/';
 
 // Panels: BasePanel marks each one with data-panel="<PanelList key>". Fixed UI: data-tour.
 const panel = (key) => `.nm_basePanel[data-panel="${key}"]`;

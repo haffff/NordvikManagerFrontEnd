@@ -33,8 +33,8 @@ describe('renderReadme', () => {
   });
 
   it('opens links in a new tab, safely', () => {
-    const a = dom(renderReadme('[site](https://nordvikmanager.pl)', SOURCE)).querySelector('a');
-    expect(a.getAttribute('href')).toBe('https://nordvikmanager.pl/');
+    const a = dom(renderReadme('[site](https://nordvikmanager.xyz)', SOURCE)).querySelector('a');
+    expect(a.getAttribute('href')).toBe('https://nordvikmanager.xyz/');
     expect(a.getAttribute('target')).toBe('_blank');
     expect(a.getAttribute('rel')).toBe('noopener noreferrer');
   });
