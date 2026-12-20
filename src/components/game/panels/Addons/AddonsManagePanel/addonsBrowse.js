@@ -117,3 +117,12 @@ export function mayNeedLocalServer(addon, hostInfo) {
   if (hostInfo?.kind !== 'browser') return false;
   return !!addon?.usesOutsideConnections || networkSummary(addon).outside === true;
 }
+
+/**
+ * The NordvikManager version the addon needs, when this server (api/Host/Info) is older: it
+ * would refuse the install. Null when it's fine, or the server doesn't say its version.
+ */
+export function needsAppVersion(addon, hostInfo) {
+  if (!addon?.minAppVersion || !hostInfo?.version) return null;
+  return versionAtLeast(hostInfo.version, addon.minAppVersion) ? null : addon.minAppVersion;
+}

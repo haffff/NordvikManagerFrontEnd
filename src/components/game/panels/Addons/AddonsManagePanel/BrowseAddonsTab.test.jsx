@@ -53,6 +53,17 @@ describe('BrowseAddonsTab', () => {
     expect(within(row()).getByText('Update available')).toBeInTheDocument();
   });
 
+  it('says when an addon needs a newer NordvikManager, and offers no install', async () => {
+    const user = userEvent.setup();
+    renderTab({ repository: [{ ...repository[2], minAppVersion: '0.0.5' }], hostInfo: { kind: 'server', version: '0.0.4' } });
+    expect(screen.getByText('Needs NordvikManager 0.0.5')).toBeInTheDocument();
+
+    await user.click(screen.getByTestId('addon-row'));
+    const details = within(screen.getByTestId('addon-details'));
+    expect(details.getByText('NordvikManager 0.0.5 or newer (this is 0.0.4)')).toBeInTheDocument();
+    expect(details.getByRole('button', { name: 'Install' })).toBeDisabled();
+  });
+
   it('filters by category and searches descriptions', async () => {
     const user = userEvent.setup();
     renderTab();

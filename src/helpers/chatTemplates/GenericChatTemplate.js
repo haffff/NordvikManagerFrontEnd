@@ -2,6 +2,7 @@ import * as React from "react";
 import { Box, Text } from "@chakra-ui/react";
 import themeColors from "../themeColors";
 import { asText } from "./asText";
+import { ActionButtons } from "./ActionButtons";
 
 // ── Design tokens (kept local so the file is self-contained) ──────────────────
 const BG_CARD    = themeColors.surfaceRaised;
@@ -42,6 +43,7 @@ export const GenericChatTemplate = ({ object }) => {
           {message}
         </Text>
       )}
+      <ActionButtons actions={object.actions} />
     </Box>
   );
 };
