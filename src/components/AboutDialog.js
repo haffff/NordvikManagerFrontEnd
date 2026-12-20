@@ -11,7 +11,7 @@ import {
 } from "./ui/dialog";
 import { CREDITS } from "./aboutCredits";
 
-export const PROJECT_URL = "https://nordvikmanager.pl";
+export const PROJECT_URL = "https://nordvikmanager.xyz";
 export const SOURCE_URL = "https://github.com/haffff/NordvikManager";
 
 // The license's additional terms (AGPL-3.0 section 7(b)) require this attribution to stay in
