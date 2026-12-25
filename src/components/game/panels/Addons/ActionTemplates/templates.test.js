@@ -52,6 +52,15 @@ describe("what a GM should know first", () => {
     expect(stepNotices([{ Type: "RunScript", Data: { Script: "game.step('Map', {})" } }])).toEqual(["Has a script that can change the game"]);
   });
 
+  // The server reads field names without case and trims values; a script needn't write "game.".
+  it("isn't fooled by how a step is written", () => {
+    expect(stepNotices([{ Type: "Card", Data: { operation: " delete " } }])).toEqual(["Deletes things: Card"]);
+    expect(stepNotices([{ type: "Card", data: { OPERATION: "%how%" } }])).toEqual(["May delete things: Card"]);
+    for (const Data of [{ script: "const g = game; g.step('Map', {})" }, { Script: "with (globalThis) {}" }, { Script: "return {};", Include: "shared.js" }]) {
+      expect(stepNotices([{ Type: "RunScript", Data }])).toEqual(["Has a script that can change the game"]);
+    }
+  });
+
   it("says nothing about ordinary steps", () => {
     expect(stepNotices([
       { Type: "RollDice", Data: {} }, { Type: "Property", Data: { Operation: "Delete" } }, { Type: "RunScript", Data: { Script: "return { a: 1 };" } },
@@ -110,6 +119,17 @@ describe("actionsFrom", () => {
     expect(made[0]).toMatchObject({ hook: 5, hookFilter: null, settings: null });
   });
 
+  // The form hides the question for an event, but keeps what was chosen for another start.
+  it("an event doesn't let players run it", () => {
+    const [main] = actionsFrom(template({ hook: 5 }), { ...filled, start: "event", players: true });
+    expect(main.genericPermission).toBeUndefined();
+  });
+
+  it("names in any alphabet get their own menu item", () => {
+    const item = (name) => JSON.parse(actionsFrom(template(), { ...filled, name })[1].content)[0].Data.Name;
+    expect([item("Огонь"), item("Лёд")]).toEqual(["my_Огонь", "my_Лёд"]);
+  });
+
   it("commandNames reads what was typed", () => expect(commandNames(" /A,b  c ")).toEqual(["a", "b", "c"]));
 });
 
@@ -132,5 +152,7 @@ describe("settings", () => {
     expect(settingProblem({ type: "color" }, "#12")).toMatch(/colour/);
     expect(settingProblem({ type: "color" }, "#e94560")).toBeNull();
     expect(settingProblem({ type: "sound", required: true }, "")).toMatch(/Fill/);
+    expect(settingProblem({ type: "longText" }, "x".repeat(10_001))).toMatch(/At most 10,000/);
+    expect(settingProblem({ type: "longText" }, "x".repeat(10_000))).toBeNull();
   });
 });

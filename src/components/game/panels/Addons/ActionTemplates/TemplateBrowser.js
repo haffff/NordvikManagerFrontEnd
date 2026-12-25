@@ -11,6 +11,7 @@ import { toaster } from "../../../../ui/toaster";
 import { Switch } from "../../../../ui/switch";
 import { networkSummary } from "../AddonsManagePanel/addonsBrowse";
 import { T } from "../ActionEditor/editorTheme";
+import { upgradeSteps } from "../ActionEditor/stepAliases";
 import { readSettings, settingProblem, settingValue } from "./actionSettings";
 import { SettingField } from "./SettingField";
 import {
@@ -51,9 +52,10 @@ const Steps = ({ steps, defsByType, depth = 0 }) => steps.map((step, i) => (
 ));
 
 // One template: what it does, its settings, how it starts, Create.
-export const TemplateForm = ({ template, defsByType, actionNames, hooks, onBack, onCreate, onDelete }) => {
+export const TemplateForm = ({ template, defsByType, aliases, actionNames, hooks, onBack, onCreate, onDelete }) => {
   const settings = React.useMemo(() => readSettings(template.settings), [template]);
-  const steps = React.useMemo(() => templateSteps(template), [template]);
+  // Old step types in their new form: they still run, and are judged by what they do now.
+  const steps = React.useMemo(() => upgradeSteps(templateSteps(template), aliases).steps, [template, aliases]);
   const starts = templateStarts(template);
   const [prefix, setPrefix] = React.useState("my");
   const [name, setName] = React.useState(template.name);
@@ -162,7 +164,7 @@ export const TemplateForm = ({ template, defsByType, actionNames, hooks, onBack,
   );
 };
 
-export const TemplateBrowser = ({ stepDefinitions, hooks, actionNames, onCreate }) => {
+export const TemplateBrowser = ({ stepDefinitions, aliases, hooks, actionNames, onCreate }) => {
   const [templates, setTemplates] = React.useState(null); // null: loading; false: no answer
   const [search, setSearch] = React.useState("");
   const [category, setCategory] = React.useState("all");
@@ -209,7 +211,7 @@ export const TemplateBrowser = ({ stepDefinitions, hooks, actionNames, onCreate 
 
   if (open) {
     return (
-      <TemplateForm key={openKey} template={open} defsByType={defsByType} actionNames={actionNames} hooks={hooks}
+      <TemplateForm key={openKey} template={open} defsByType={defsByType} aliases={aliases} actionNames={actionNames} hooks={hooks}
         onBack={() => setOpenKey(null)} onCreate={onCreate} onDelete={open.from === "mine" ? () => remove(open) : null} />
     );
   }

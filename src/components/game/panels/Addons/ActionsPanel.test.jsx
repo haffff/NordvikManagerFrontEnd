@@ -1,11 +1,17 @@
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { screen, fireEvent } from '@testing-library/react';
+import { screen, fireEvent, act } from '@testing-library/react';
 import { renderWithProviders } from '../../../../setupTests';
 
 // The Actions panel in a narrow window (a phone, a thin dock window): the list, then the
 // editor with a way back that keeps the open action and its unsaved edits.
 
-vi.mock('../../../uiComponents/base/CollectionSyncer', () => ({ default: () => null }));
+const arrive = vi.hoisted(() => ({ onAdd: null }));
+vi.mock('../../../uiComponents/base/CollectionSyncer', () => ({ default: ({ onAdd }) => { arrive.onAdd = onAdd; return null; } }));
+vi.mock('./ActionTemplates/TemplateBrowser', () => ({
+  TemplateBrowser: ({ onCreate }) => (
+    <button onClick={() => onCreate([{ prefix: 'my', name: 'Storm' }, { prefix: 'my', name: 'Storm (menu)' }])}>make it</button>
+  ),
+}));
 vi.mock('../../../uiComponents/base/BasePanel', () => ({ BasePanel: ({ children }) => <div>{children}</div> }));
 vi.mock('@hlorenzi/react-dockable', () => ({ useContentContext: () => ({ setTitle: vi.fn() }) }));
 vi.mock('./ActionEditor/ActionEditor', () => ({
@@ -82,6 +88,36 @@ describe('ActionsPanel when loading gets no answer', () => {
 
     expect(await screen.findByText('Attack')).toBeTruthy();
     expect(screen.queryByText(/Couldn't load everything/)).toBeNull();
+  });
+});
+
+// A template's menu item waits for its action: when the server refuses that one, nothing is left
+// in the menu that does nothing.
+describe('ActionsPanel and a template with a menu item', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    WebHelper.getAsync.mockImplementation(async (url) => (url === 'addon/stepdefinitions' ? { stepDefinitions: [] } : url.includes('?id=') ? undefined : []));
+  });
+
+  it('adds the menu item only when the action arrives, then runs it once', async () => {
+    const { ActiveTransportManager } = await import('../../../../helpers/transport');
+    const { default: ClientMediator } = await import('../../../../ClientMediator');
+    const run = vi.spyOn(ClientMediator, 'sendCommand').mockReturnValue(undefined);
+    const added = () => ActiveTransportManager.Send.mock.calls.map(([c]) => c.data.name);
+    renderWithProviders(<ActionsPanel />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Browse action templates' }));
+    fireEvent.click(screen.getByText('make it'));
+    expect(added()).toEqual(['Storm']);
+
+    act(() => arrive.onAdd({ id: '1', prefix: 'my', name: 'Storm' }));
+    expect(added()).toEqual(['Storm', 'Storm (menu)']);
+    expect(run).not.toHaveBeenCalledWith('Action', 'Run', expect.anything());
+
+    act(() => arrive.onAdd({ id: '2', prefix: 'my', name: 'Storm (menu)' }));
+    expect(run).toHaveBeenCalledWith('Action', 'Run', { name: 'my/Storm (menu)' });
+    expect(added()).toHaveLength(2);
+    run.mockRestore();
   });
 });
 

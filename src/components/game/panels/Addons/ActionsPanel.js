@@ -186,6 +186,7 @@ export const ActionsPanel = () => {
     () => (stepDefinitions.length ? [...stepDefinitions.map((d) => d.value), ...oldStepTypes(aliases)] : undefined),
     [stepDefinitions, aliases]);
   const createdRef = React.useRef(null); // "prefix/name" just created here, to open it when it arrives
+  const placingRef = React.useRef(null); // { after, data }: the one that adds a template's menu item or button, sent once its action is there
   const runRef = React.useRef(null); // the one of a template that adds its menu item or button: run when it arrives
 
   // List and editor side by side, or one at a time when narrow. Back only shows the list:
@@ -289,6 +290,7 @@ export const ActionsPanel = () => {
   // template: pasted JSON ({ hook, hookFilter, settings, description, content }), or null for an empty action.
   const create = (prefix, name, template) => {
     createdRef.current = prefix ? `${prefix}/${name}` : name;
+    placingRef.current = null;
     WebSocketManagerInstance.Send({
       command: "action_add",
       data: {
@@ -298,11 +300,14 @@ export const ActionsPanel = () => {
     });
   };
 
-  // A filled-in template: its action, and maybe the one that puts it in a menu, run once so it's there at once.
+  const add = (data) => WebSocketManagerInstance.Send({ command: "action_add", data });
+
+  // A filled-in template: its action, and maybe the one that puts it in a menu, run once so it's
+  // there at once. That one waits for the first: a refused action gets no button that does nothing.
   const createFromTemplate = ([main, placing]) => {
     createdRef.current = fullActionName(main);
-    runRef.current = placing ? fullActionName(placing) : null;
-    [main, placing].filter(Boolean).forEach((data) => WebSocketManagerInstance.Send({ command: "action_add", data }));
+    placingRef.current = placing ? { after: fullActionName(main), data: placing } : null;
+    add(main);
   };
 
   const remove = () => {
@@ -322,6 +327,12 @@ export const ActionsPanel = () => {
             createdRef.current = null;
             navigate({ type: "action", id: a.id });
             split.showDetail();
+          }
+          if (a?.id && fullActionName(a) === placingRef.current?.after) {
+            const { data } = placingRef.current;
+            placingRef.current = null;
+            runRef.current = fullActionName(data);
+            add(data);
           }
           if (a?.id && fullActionName(a) === runRef.current) {
             runRef.current = null;
@@ -362,7 +373,7 @@ export const ActionsPanel = () => {
           {view === "running" ? (
             <RunningActionsView />
           ) : view === "templates" ? (
-            <TemplateBrowser stepDefinitions={stepDefinitions} hooks={hooks} actionNames={actions.map(fullActionName)} onCreate={createFromTemplate} />
+            <TemplateBrowser stepDefinitions={stepDefinitions} aliases={aliases} hooks={hooks} actionNames={actions.map(fullActionName)} onCreate={createFromTemplate} />
           ) : draft.action ? (
             <ActionEditor draft={draft} stepDefinitions={stepDefinitions} hooks={hooks} actions={actions}
               onSave={save} onDelete={remove} onOpenAction={openByName} />

@@ -22,10 +22,14 @@ export const withValues = (settings, values) => JSON.stringify(readSettings(sett
 // As the server's ActionSettings.ColorPattern.
 const COLOR = /^(#[0-9a-f]{3,8}|rgba?\([0-9., %]+\)|[a-z]{3,30})$/i;
 
+// As the server's ActionSettings.MaxValueLength.
+const MAX_LENGTH = 10_000;
+
 /** What's wrong with a value, in words, or null. The server checks the same. */
 export function settingProblem(setting, value) {
   const text = String(value ?? "").trim();
   if (!text) return setting.required ? "Fill this in." : null;
+  if (String(value).length > MAX_LENGTH) return `At most ${MAX_LENGTH.toLocaleString("en")} characters.`;
   if (setting.type === "number") {
     const n = Number(text);
     if (!Number.isFinite(n)) return "This is a number.";

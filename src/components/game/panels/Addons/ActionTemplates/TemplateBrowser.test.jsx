@@ -98,6 +98,16 @@ describe("TemplateBrowser", () => {
     expect(screen.queryByRole("button", { name: /delete template/i })).toBeNull();
   });
 
+  // They still run (the server's aliases), and are judged by what they are now.
+  it("reads replaced step types in their new form", async () => {
+    WebHelper.getAsync.mockResolvedValue([{ ...builtIn, content: '[{"Type":"DeleteMap","Data":{}}]' }]);
+    await show({ aliases: [{ old: "DeleteMap", new: "Map", set: [{ field: "Operation", value: "Delete" }], rename: [] }] });
+    fireEvent.click(screen.getByText("Change scene"));
+    expect(screen.getByRole("note")).toHaveTextContent("Deletes things: Map");
+    expect(screen.getByRole("note")).not.toHaveTextContent("doesn't have");
+    expect(screen.getByRole("button", { name: "Create action" })).toBeEnabled();
+  });
+
   it("imports a file and shows why one is refused", async () => {
     await show();
     const pick = () => fireEvent.change(screen.getByLabelText("Template file"), { target: { files: [new File(['{"key":"own"}'], "own.json")] } });

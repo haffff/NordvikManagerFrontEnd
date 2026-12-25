@@ -1,3 +1,4 @@
+import { keyOf } from "../ActionEditor/stepAliases";
 import { readSettings, withValues } from "./actionSettings";
 
 // What the template browser works out: which templates to list, what one does that a GM should
@@ -66,20 +67,30 @@ export const templateSteps = (t) => {
   try { const steps = JSON.parse(t?.content || "[]"); return Array.isArray(steps) ? steps : []; } catch { return []; }
 };
 
-const isStep = (s) => s && typeof s === "object" && !Array.isArray(s) && "Type" in s;
+// A step's or its data's field: the server reads both without case.
+const fieldOf = (object, name) => object?.[keyOf(object ?? {}, name)];
 
-/** Every step, those inside If / For Each blocks too. */
-export const allSteps = (steps) => (steps ?? []).filter(isStep).flatMap((s) =>
-  [s, ...Object.values(s.Data ?? {}).filter(Array.isArray).flatMap(allSteps)]);
+/** Every step as { Type, Data }, those inside If / For Each blocks too. */
+export const allSteps = (steps) => (steps ?? [])
+  .filter((s) => s && typeof s === "object" && !Array.isArray(s) && keyOf(s, "Type"))
+  .map((s) => ({ Type: fieldOf(s, "Type"), Data: fieldOf(s, "Data") ?? {} }))
+  .flatMap((s) => [s, ...Object.values(s.Data).filter(Array.isArray).flatMap(allSteps)]);
 
-const operation = (step) => String(step.Data?.Operation ?? "").toLowerCase();
+const operation = (step) => String(fieldOf(step.Data, "Operation") ?? "").trim().toLowerCase();
+
+// A script reaches the game through `game`, also by a roundabout name; what it includes isn't here to read.
+const CHANGES_GAME = /\b(game|globalThis|this|eval|Function)\b|\\u/;
+const canChangeGame = (step) =>
+  CHANGES_GAME.test(String(fieldOf(step.Data, "Script") ?? "")) || !!String(fieldOf(step.Data, "Include") ?? "").trim();
 
 const NOTICES = [
   [(s) => s.Type === "SendRequest" || s.Type === "DownloadResource", "Connects to the internet"],
   [(s) => s.Type === "SetPermission", "Changes what players may see or do"],
-  [(s) => ["delete"].includes(operation(s)) && !/^Property/.test(s.Type), (s) => `Deletes things: ${s.Type}`],
+  [(s) => operation(s) === "delete" && !/^Property/.test(s.Type), (s) => `Deletes things: ${s.Type}`],
+  // Which operation is only known when it runs.
+  [(s) => operation(s).includes("%") && !/^Property/.test(s.Type), (s) => `May delete things: ${s.Type}`],
   [(s) => s.Type === "ClientCommand", "Runs commands in the apps of players"],
-  [(s) => s.Type === "RunScript" && /\bgame\s*[.[]/.test(String(s.Data?.Script ?? "")), "Has a script that can change the game"],
+  [(s) => s.Type === "RunScript" && canChangeGame(s), "Has a script that can change the game"],
 ];
 
 /** What a GM should know before using these steps, in words (each once). */
@@ -101,7 +112,7 @@ export function missingFor(steps, { stepTypes, actionNames }) {
   const here = new Set(actionNames ?? []);
   const called = all.flatMap((s) => CALLS
     .filter((field) => field !== "Value" || s.Type === "ExecuteAction")
-    .map((field) => s.Data?.[field]))
+    .map((field) => fieldOf(s.Data, field)))
     .filter((name) => typeof name === "string" && name.trim() && !name.includes("%"));
   return {
     steps: known ? [...new Set(all.map((s) => s.Type).filter((t) => !known.has(t)))] : [],
@@ -126,7 +137,8 @@ const GM_ONLY = { Type: "RequirePermission", Data: { Label: "Only GMs", EntityId
  * menu or button start a second one that puts it there whenever someone loads the game.
  */
 export function actionsFrom(template, { prefix, name, values = {}, start, command, players = false }) {
-  const permission = players ? { genericPermission: EXECUTE } : {};
+  // An event has nobody to let in: the form doesn't ask, whatever was chosen for another start.
+  const permission = players && start !== "event" ? { genericPermission: EXECUTE } : {};
   const hook = start === "chatCommand" ? HOOK_CHAT_COMMAND : start === "event" ? template.hook ?? 0 : 0;
   const main = {
     prefix, name,
@@ -148,7 +160,7 @@ export function actionsFrom(template, { prefix, name, values = {}, start, comman
     hook: HOOK_LOAD, hookFilter: null, isEnabled: true, settings: null, source: null,
     content: JSON.stringify([{
       Type: place.Type,
-      Data: { Label: STARTS[start].label, ...place.Data, Name: `${prefix}_${name}`.replace(/\W+/g, "_"), UiName: name, Action: full, GmOnly: !players },
+      Data: { Label: STARTS[start].label, ...place.Data, Name: `${prefix}_${name}`.replace(/[^\p{L}\p{N}_]+/gu, "_"), UiName: name, Action: full, GmOnly: !players },
     }]),
   }];
 }
