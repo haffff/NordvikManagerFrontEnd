@@ -127,10 +127,11 @@ const arg = (name, type, description, extra = {}) => ({ name, type, description,
 
 const stepDefinitions = [
   {
-    name: 'Get Property Value', value: 'GetPropertyValue', category: 'Properties',
-    description: "Reads a single named property's value for one entity, falling back to DefaultValue when it doesn't exist.",
-    summary: 'Read {PropertyName} of {ParentId}[ → {Output}]',
+    name: 'Property', value: 'Property', category: 'Properties',
+    description: 'Sets, changes, reads or deletes a property of a token, card, map or the game.',
+    summary: '{Operation} {PropertyName} of {ParentId}[ → {Output}]',
     arguments: [
+      arg('Operation', 'String', 'What to do with the property.', { options: ['Set', 'SetMany', 'Change', 'Get', 'Delete'], default: 'Set' }),
       arg('ParentId', 'String', 'GUID of the entity whose property to read, e.g. %Data.id% or %playerId%.'),
       arg('PropertyName', 'String', 'Name of the property to read.'),
       arg('Output', 'String', "Name of the variable where the property's value will be stored.", { isOutput: true }),
@@ -138,7 +139,7 @@ const stepDefinitions = [
     ],
   },
   {
-    name: 'Roll Dice', value: 'RollDice', category: 'Roll',
+    name: 'Roll Dice', value: 'RollDice', category: 'Chat & dice',
     description: "Rolls dice using standard notation (e.g. '2d6+3'). Stores the result and optionally prints it to chat.",
     summary: 'Roll {DiceString}[ → {OutputVariable}]',
     arguments: [
@@ -149,7 +150,7 @@ const stepDefinitions = [
     ],
   },
   {
-    name: 'Send Chat', value: 'SendChat', category: 'Client',
+    name: 'Send Chat', value: 'SendChat', category: 'Chat & dice',
     description: 'Sends a formatted message to the game chat.',
     summary: 'Chat[ to {Player}]:[ {Title}][ {Message}][ {Number}]',
     arguments: [
@@ -172,7 +173,7 @@ const action = {
   hook: 0, isEnabled: true, genericPermission: 3,
   // The server sends the steps as a JSON string.
   content: JSON.stringify([
-    { Type: 'GetPropertyValue', Data: { Label: 'Read the modifier', ParentId: '%cardId%', PropertyName: 'perception_mod', Output: 'mod', DefaultValue: '0' } },
+    { Type: 'Property', Data: { Operation: 'Get', Label: 'Read the modifier', ParentId: '%cardId%', PropertyName: 'perception_mod', Output: 'mod', DefaultValue: '0' } },
     { Type: 'RollDice', Data: { Label: 'Roll', DiceString: '1d20+%mod%', OutputVariable: 'roll', PrintToChat: true, ChatTitle: 'Perception' } },
     { Type: 'SendChat', Data: { Label: 'Whisper to the GM', Template: 'Text', Title: 'Perception', Message: 'Rolled %roll.Result%', Player: 'GM' } },
   ]),

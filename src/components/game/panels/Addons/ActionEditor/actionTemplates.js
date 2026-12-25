@@ -11,14 +11,10 @@ const damageTarget = () => [
     Output: "",
     Script: 'var t = vars.target;\nreturn t.cardId ? { hpOf: t.cardId, hpName: "hp" } : { hpOf: t.id, hpName: "bar1_value" };',
   }),
-  step("GetPropertyValue", "Its HP", { ParentId: "%hpOf%", PropertyName: "%hpName%", DefaultValue: "", Output: "hp" }),
-  step("RunScript", "New HP", {
-    Output: "",
-    Script: "var cur = parseInt(vars.hp, 10);\nif (isNaN(cur)) return { hasHp: 0 };\nreturn { hasHp: 1, newHp: String(Math.max(0, cur - (Number(vars.damage) || 0))) };",
-  }),
+  step("Property", "Its HP", { Operation: "Get", ParentId: "%hpOf%", PropertyName: "%hpName%", DefaultValue: "", Output: "hp" }),
   step("If", "Only when it has HP", {
-    Condition: "%hasHp% = 1",
-    Then: [step("SetProperty", "HP", { ParentId: "%hpOf%", PropertyName: "%hpName%", PropertyValue: "%newHp%" })],
+    Condition: "'%hp%' <> ''",
+    Then: [step("Property", "Lower it", { Operation: "Change", ParentId: "%hpOf%", PropertyName: "%hpName%", Amount: "-%damage%", Min: "0" })],
   }),
 ];
 
@@ -32,7 +28,7 @@ export const ACTION_TEMPLATES = [
       step("RequestTargets", "Who it is for", { Max: "3", Message: "Pick up to 3 creatures", Output: "targets" }),
       step("ForEach", "Each target", {
         Collection: "targets", ItemName: "target",
-        Do: [step("SetProperty", "Mark it", { ParentId: "%target.id%", PropertyName: "blessed", PropertyValue: "true" })],
+        Do: [step("Property", "Mark it", { Operation: "Set", ParentId: "%target.id%", PropertyName: "blessed", PropertyValue: "true" })],
       }),
       step("RunScript", "Their names", { Output: "", Script: 'return { names: vars.targets.map(function (t) { return t.name; }).join(", ") };' }),
       step("SendChat", "Announce", { Template: "Text", Title: "Bless", Message: "%playerName%: Bless on %names%" }),
@@ -81,8 +77,9 @@ export const ACTION_TEMPLATES = [
       step("RollDice", "Pick one", { DiceString: "1d%poolSize%", OutputVariable: "pick", SimpleOutput: true }),
       step("RunScript", "The picked card", { Output: "", Script: "return { picked: vars.pool[Number(vars.pick) - 1] };" }),
       step("Card", "A copy of it", { Operation: "Create", Name: "%picked.name%", TemplateId: "%picked.id%", Output: "copy" }),
-      step("DeleteProperty", "The copy isn't one to pick from", { ParentId: "%copy%", PropertyName: "monster" }),
-      step("RunClientCommand", "Its token where the map was clicked", {
+      step("Property", "The copy isn't one to pick from", { Operation: "Delete", ParentId: "%copy%", PropertyName: "monster" }),
+      step("ClientCommand", "Its token where the map was clicked", {
+        Operation: "Run",
         Panel: "BattleMap_token", Command: "CreateToken", Player: "%playerId%",
         Data: '{"contextId": "%battleMapId%", "cardId": "%copy%", "position": %position%}',
       }),
