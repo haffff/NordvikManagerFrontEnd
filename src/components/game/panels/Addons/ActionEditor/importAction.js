@@ -1,6 +1,6 @@
 // Actions pasted as JSON: one exported from the editor, an addon's action file, what an AI
 // assistant wrote (often inside a ```json fence, around some prose), or a list of those. Gives
-// { actions: [{ prefix, name, hook, hookFilter?, description, content }] } or { error } saying what's wrong.
+// { actions: [{ prefix, name, hook, hookFilter?, settings?, description, content }] } or { error } saying what's wrong.
 
 // The text of every ```json block, or the whole text when there is none.
 const unfence = (text) => {
@@ -38,6 +38,8 @@ const readAction = (source, knownTypes) => {
     if (unknown.length) return { error: `No such step: ${unknown.join(", ")}. See the step reference.` };
   }
 
+  // Settings as text (an export of the server's) or as a list; the server checks them.
+  const settings = Array.isArray(source.settings) ? JSON.stringify(source.settings) : source.settings;
   const hook = parseInt(source.hook ?? 0, 10);
   return {
     action: {
@@ -46,6 +48,7 @@ const readAction = (source, knownTypes) => {
       hook: Number.isNaN(hook) ? 0 : hook,
       description: typeof source.description === "string" ? source.description : "",
       ...(typeof source.hookFilter === "string" && source.hookFilter.trim() ? { hookFilter: source.hookFilter } : {}),
+      ...(typeof settings === "string" && settings.trim() ? { settings } : {}),
       content,
     },
   };

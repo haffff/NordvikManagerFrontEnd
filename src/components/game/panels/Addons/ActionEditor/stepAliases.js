@@ -10,7 +10,7 @@ const isStepList = (v) => Array.isArray(v) && v.length > 0 && v.every((s) => s &
 const byOld = (aliases) => new Map((aliases ?? []).filter((a) => a?.old && a?.new).map((a) => [a.old, a]));
 
 // The data key of a field, matched without case (the server reads fields that way).
-const keyOf = (data, field) => Object.keys(data).find((k) => k.toLowerCase() === String(field).toLowerCase());
+export const keyOf = (data, field) => Object.keys(data).find((k) => k.toLowerCase() === String(field).toLowerCase());
 
 // [name, value] pairs of an alias's list ([{ field, value }]) or, from an older server, its map.
 const pairs = (list, a, b) => (Array.isArray(list) ? list.map((x) => [x?.[a], x?.[b]]) : Object.entries(list ?? {}))

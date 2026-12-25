@@ -1,5 +1,6 @@
 import ClientMediator from "./ClientMediator";
 import { ActiveTransportManager as WebSocketManagerInstance, ActiveWebHelper as WebHelper } from "./helpers/transport";
+import CommandFactory from "./components/BattleMap/Factories/CommandFactory";
 import UtilityHelper from "./helpers/UtilityHelper";
 import { readRange, forgetVersion } from "./helpers/rangeRead";
 import { loadGameHostInfo, hasLimitation, isAvailable } from "./host/hostInfo";
@@ -1073,7 +1074,7 @@ class CardAPI {
       return;
     }
 
-    WebSocketManagerInstance.Send({ command, data });
+    WebSocketManagerInstance.Send(command === "chat_push" ? CommandFactory.CreateChatSendCommand(data) : { command, data });
   }
 }
 

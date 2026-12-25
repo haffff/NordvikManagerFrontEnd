@@ -19,14 +19,19 @@ import AddonReadme from "./AddonReadme";
 
 // What the registry offers: search, category filter and sort above a list; the selected
 // addon's details (and readme) beside it, below it when the panel is narrow.
-export const BrowseAddonsTab = ({ repository, categories = [], repositoryError, addons, handleReload, loading, hostInfo = null }) => {
+export const BrowseAddonsTab = ({ repository, categories = [], repositoryError, addons, handleReload, loading, hostInfo = null, startCategory = "all" }) => {
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("all");
+  const [category, setCategory] = useState(startCategory);
   const [sort, setSort] = useState("name");
   const [selectedKey, setSelectedKey] = useState(null);
   const [installing, setInstalling] = useState(null);
 
-  const filterOptions = useMemo(() => usedCategories(repository, categories), [repository, categories]);
+  const filterOptions = useMemo(() => {
+    const used = usedCategories(repository, categories);
+    // Opened on a category no addon is in yet: say so, with the filter showing why.
+    return startCategory === "all" || used.some((c) => c.key === startCategory)
+      ? used : [...used, { key: startCategory, name: categoryName(startCategory, categories) }];
+  }, [repository, categories, startCategory]);
   const listed = useMemo(
     () => browseAddons(repository, { search, category, sort }, categories),
     [repository, search, category, sort, categories]

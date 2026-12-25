@@ -8,7 +8,8 @@ import { BrowseInstalledTab } from "./AddonsManagePanel/BrowseInstalledTab";
 import { BrowseAddonsTab } from "./AddonsManagePanel/BrowseAddonsTab";
 import { useGameHostInfo } from "../../../../host/hostInfo";
 
-export const AddonsManagePanel = ({ state }) => {
+// category: the registry category to open Browse on.
+export const AddonsManagePanel = ({ state, category }) => {
   const [addons, setAddons] = React.useState([]);
   const [repository, setRepository] = React.useState([]);
   const [categories, setCategories] = React.useState([]);
@@ -60,6 +61,7 @@ export const AddonsManagePanel = ({ state }) => {
               handleReload={handleReload}
               repository={repository}
               categories={categories}
+              startCategory={category}
               repositoryError={repositoryError}
               addons={addons}
               loading={loading}

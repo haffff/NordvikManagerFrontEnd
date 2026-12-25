@@ -1,3 +1,4 @@
+import ClientMediator from "../../../ClientMediator";
 
 export const CommandFactory = {
     CreateBattleMapUpdateCommand: (element, battleMapId, action) => {
@@ -18,8 +19,12 @@ export const CommandFactory = {
     CreateUngroupCommand: (id, elements) => {
         return { command: "element_ungroup", data: elements, elementIds: [id] } ;
     },
+    // An action behind a "/command" works on the map the player is looking at, so that goes along.
     CreateChatSendCommand: (message) => {
-        return { command: "chat_push", data: message };
+        const command = { command: "chat_push", data: message };
+        if (typeof message !== "string" || !message.trim().startsWith("/")) return command;
+        const battleMapId = ClientMediator.sendCommand("Game", "GetCurrentBattleMap")?.battleMapId;
+        return battleMapId ? { ...command, battleMapId } : command;
     },
     CreateMapSettingsCommand: (dto) => {
         return { command: "settings_map", data: dto };

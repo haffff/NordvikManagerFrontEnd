@@ -16,21 +16,27 @@ export const T = {
   selected: themeColors.accent,
 };
 
-// Type chip colour per step category (anything else falls back to gray).
-const CATEGORY_COLORS = {
-  "Control Flow": "purple",
-  Script: "pink",
-  Math: "cyan",
-  Collection: "cyan",
-  Properties: "green",
-  Data: "teal",
+// The step picker's groups in the order it lists them (the backend's StepCategories), with
+// the colour of their chip. A group not listed here (an older server's) comes last, in gray.
+const CATEGORIES = {
+  "Ask a player": "purple",
+  "Chat & dice": "yellow",
   Map: "orange",
-  Roll: "yellow",
-  Client: "blue",
-  Audio: "blue",
-  Network: "red",
-  Security: "red",
-  WebSockets: "gray",
+  "Turn order": "orange",
+  "Cards & data": "teal",
+  Properties: "green",
+  Sound: "blue",
+  Logic: "purple",
+  "Screen & menus": "blue",
+  Permissions: "red",
+  Advanced: "gray",
 };
+const ORDER = Object.keys(CATEGORIES);
 
-export const categoryColor = (category) => CATEGORY_COLORS[category] ?? "gray";
+export const categoryColor = (category) => CATEGORIES[category] ?? "gray";
+
+/** Sorts groups: the known ones in their order, then the rest by name. */
+export const compareCategories = (a, b) => {
+  const place = (c) => (ORDER.includes(c) ? ORDER.indexOf(c) : ORDER.length);
+  return place(a) - place(b) || String(a ?? "").localeCompare(String(b ?? ""));
+};
