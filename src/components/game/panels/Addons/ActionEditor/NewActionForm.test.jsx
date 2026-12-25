@@ -3,9 +3,8 @@ import { screen, fireEvent } from '@testing-library/react';
 import { vi, describe, it, expect } from 'vitest';
 import { renderWithProviders } from '../../../../../setupTests';
 import { NewActionForm } from './NewActionForm';
-import { ACTION_TEMPLATES } from './actionTemplates';
 
-// A new action starts empty or from a template.
+// A new action starts empty or from JSON; templates have their own browser.
 describe('NewActionForm', () => {
   // Pastes the JSON (steps known: SendChat) and presses the create button.
   const createFromJson = (json, button = 'Create') => {
@@ -18,15 +17,19 @@ describe('NewActionForm', () => {
     return onCreate;
   };
 
-  it('creates from the template picked', () => {
-    const onCreate = vi.fn();
-    renderWithProviders(<NewActionForm onCreate={onCreate} onCancel={vi.fn()} />);
+  it('leads to the template browser', () => {
+    const onBrowse = vi.fn();
+    renderWithProviders(<NewActionForm onCreate={vi.fn()} onCancel={vi.fn()} onBrowse={onBrowse} />);
 
-    fireEvent.change(screen.getByLabelText('Start from'), { target: { value: 'area' } });
-    fireEvent.change(screen.getByPlaceholderText('action name'), { target: { value: 'fireball' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(screen.getByRole('button', { name: /start from a template/i }));
 
-    expect(onCreate).toHaveBeenCalledWith('', 'fireball', ACTION_TEMPLATES.find((t) => t.key === 'area'));
+    expect(onBrowse).toHaveBeenCalled();
+  });
+
+  it('keeps the settings of a pasted action', () => {
+    const onCreate = createFromJson('{ "name": "x", "settings": [{ "key": "damage", "default": "1d6" }], "content": [] }');
+
+    expect(onCreate).toHaveBeenCalledWith('', 'x', expect.objectContaining({ settings: '[{"key":"damage","default":"1d6"}]' }));
   });
 
   it('creates an empty action by default', () => {

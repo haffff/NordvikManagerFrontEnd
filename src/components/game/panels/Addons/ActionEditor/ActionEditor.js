@@ -22,6 +22,9 @@ import { findStep, stepsBefore } from "./stepTree";
 import { runFromMapArgs } from "./runFromMap";
 import { T } from "./editorTheme";
 import { filterField, filterHint, hookChange } from "./hookFilter";
+import { readSettings, settingProblem, settingValue, withValues } from "../ActionTemplates/actionSettings";
+import { SettingField } from "../ActionTemplates/SettingField";
+import { networkSummary } from "../AddonsManagePanel/addonsBrowse";
 
 // Editor for one action. `draft` comes from useActionDraft (owned by ActionsPanel so it can
 // warn about unsaved changes when switching actions).
@@ -50,7 +53,46 @@ const useWidth = (ref) => {
   return width;
 };
 
-const SettingsTab = ({ action, update, hooks, onExport, onDelete }) => {
+// The action's own settings: what can be changed without touching the steps.
+const OwnSettings = ({ action, update, onBlur }) => {
+  const settings = readSettings(action.settings);
+  if (settings.length === 0) return null;
+  return (
+    <Flex direction="column" gap={3} pb={4} borderBottomWidth="1px" borderColor={T.border}>
+      {settings.map((s) => (
+        <SettingField key={s.key} setting={s} value={settingValue(s)} onBlur={onBlur}
+          onChange={(v) => update({ settings: withValues(action.settings, { [s.key]: v }) }, `setting.${s.key}`)} />
+      ))}
+    </Flex>
+  );
+};
+
+// An action made from an addon's template keeps to where that addon said it connects.
+const SourceNote = ({ action, update }) => {
+  const [asking, setAsking] = React.useState(false);
+  if (!action.source?.startsWith("addon:")) return null;
+  const addon = action.source.slice("addon:".length, action.source.lastIndexOf("/"));
+  const network = action.sourceNetwork ? networkSummary({ network: action.sourceNetwork }) : null;
+  return (
+    <Box px={3} py={2} borderWidth="1px" borderColor={T.border} borderRadius="md">
+      <Text fontSize="xs" color="gray.300">Made from a template of the addon “{addon}”.</Text>
+      {network && (
+        <>
+          <Text fontSize="xs" color={T.muted}>Its web requests are limited to what that addon connects to: {network.text}.</Text>
+          {asking ? (
+            <HStack mt={1} gap={2}>
+              <Text fontSize="xs" color="orange.300">It could then connect to any address its steps name.</Text>
+              <Button size="2xs" variant="outline" colorPalette="orange" onClick={() => update({ source: "", sourceNetwork: null })}>Lift the limit</Button>
+              <Button size="2xs" variant="ghost" onClick={() => setAsking(false)}>Cancel</Button>
+            </HStack>
+          ) : <Button size="2xs" variant="ghost" mt={1} onClick={() => setAsking(true)}>Lift this limit…</Button>}
+        </>
+      )}
+    </Box>
+  );
+};
+
+const SettingsTab = ({ action, update, hooks, onExport, onDelete, onBlur }) => {
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   // "None" has no HookMeta on the server, so it isn't in the list; add it so an action can go
   // back to being called by name only.
@@ -70,6 +112,7 @@ const SettingsTab = ({ action, update, hooks, onExport, onDelete }) => {
 
   return (
     <Flex direction="column" gap={4} p={4} maxW="640px">
+      <OwnSettings action={action} update={update} onBlur={onBlur} />
       <HStack gap={3} align="flex-end">
         <Field.Root w="180px">
           <Field.Label fontSize="xs" color="gray.400">Prefix (group)</Field.Label>
@@ -127,6 +170,8 @@ const SettingsTab = ({ action, update, hooks, onExport, onDelete }) => {
         </SelectRoot>
       </Field.Root>
 
+      <SourceNote action={action} update={update} />
+
       <HStack gap={2} pt={2} borderTopWidth="1px" borderColor={T.border}>
         <Button size="sm" variant="ghost" onClick={onExport}><FaFileExport /> Export JSON</Button>
         <Box flex={1} />
@@ -153,16 +198,18 @@ export const ActionEditor = ({ draft, stepDefinitions, hooks, actions, onSave, o
   const narrow = useWidth(bodyRef) < NARROW_WIDTH;
   const trace = useActionTrace();
 
-  React.useEffect(() => { setSelectedId(null); trace.clear(); }, [action?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // One with settings opens on them: that's what its GM comes to change.
+  React.useEffect(() => { setSelectedId(null); trace.clear(); setTab(readSettings(action?.settings).length ? "settings" : "steps"); }, [action?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const defsByType = React.useMemo(
     () => Object.fromEntries((stepDefinitions ?? []).map((d) => [d.value, d])), [stepDefinitions]);
   const hook = hooks.find((h) => Number(h.value) === Number(action.hook ?? 0));
   const hookVariables = hook?.variables ?? [];
   const calledByName = !Number(action.hook ?? 0); // 0 / null = no trigger
+  const settingKeys = React.useMemo(() => readSettings(action.settings).map((s) => s.key), [action.settings]);
   const inputs = React.useMemo(
-    () => (calledByName ? computeInputs(steps, defsByType, hookVariables) : []),
-    [steps, defsByType, calledByName, hookVariables]);
+    () => (calledByName ? computeInputs(steps, defsByType, [...hookVariables, ...settingKeys]) : []),
+    [steps, defsByType, calledByName, hookVariables, settingKeys]);
 
   const actionOptions = React.useMemo(() => (actions ?? []).map((a) => ({
     value: fullActionName(a),
@@ -175,8 +222,8 @@ export const ActionEditor = ({ draft, stepDefinitions, hooks, actions, onSave, o
   const selected = found?.step ?? null;
   const selectedNumber = found ? found.path.split("/").map((p) => (/^\d+$/.test(p) ? Number(p) + 1 : p)).join(" › ") : "";
   const available = React.useMemo(
-    () => (selected ? variablesAvailableAt(steps, selected.id, defsByType, hookVariables, inputs) : []),
-    [steps, selected, defsByType, hookVariables, inputs]);
+    () => (selected ? variablesAvailableAt(steps, selected.id, defsByType, hookVariables, inputs, settingKeys) : []),
+    [steps, selected, defsByType, hookVariables, inputs, settingKeys]);
   const knownNames = React.useMemo(() => new Set(available.map((v) => v.name)), [available]);
 
   // What the last run had in its variables just before the selected step.
@@ -196,7 +243,13 @@ export const ActionEditor = ({ draft, stepDefinitions, hooks, actions, onSave, o
     return outputsOf(step, defsByType[step.Type], known);
   };
 
-  const save = () => { onSave(draft.payload()); draft.markSaved(); };
+  const badSettings = readSettings(action.settings).filter((s) => s.type === "number" && settingProblem(s, settingValue(s)));
+  const save = () => {
+    // The server would refuse the whole save: show which one instead.
+    if (badSettings.length) { setTab("settings"); return; }
+    onSave(draft.payload());
+    draft.markSaved();
+  };
   const traceFor = (step) => trace.byStep[step.id] ?? trace.byPath[findStep(steps, step.id)?.path];
 
   const onKeyDown = (e) => {
@@ -212,6 +265,10 @@ export const ActionEditor = ({ draft, stepDefinitions, hooks, actions, onSave, o
 
   const exportJson = () => {
     const payload = { ...action, hook: parseInt(action.hook ?? 0, 10), content: steps };
+    // What it was made from means nothing elsewhere; settings read better as a list, as addons write them.
+    delete payload.source; delete payload.sourceNetwork; delete payload.settings;
+    const settings = readSettings(action.settings);
+    if (settings.length) payload.settings = settings;
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -303,7 +360,7 @@ export const ActionEditor = ({ draft, stepDefinitions, hooks, actions, onSave, o
           </Flex>
         </Tabs.Content>
         <Tabs.Content value="settings" flex={1} overflowY="auto" p={0}>
-          <SettingsTab action={action} update={draft.updateAction} hooks={hooks} onExport={exportJson} onDelete={onDelete} />
+          <SettingsTab action={action} update={draft.updateAction} hooks={hooks} onExport={exportJson} onDelete={onDelete} onBlur={draft.breakMerge} />
         </Tabs.Content>
       </Tabs.Root>
 

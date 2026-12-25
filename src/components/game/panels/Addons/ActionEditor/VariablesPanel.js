@@ -8,6 +8,7 @@ import { T } from "./editorTheme";
 
 const GROUPS = [
   ["step", "Set by earlier steps"],
+  ["setting", "The action's settings"],
   ["input", "Given by whoever runs it"],
   ["hook", "From the trigger"],
   ["builtin", "Always there"],

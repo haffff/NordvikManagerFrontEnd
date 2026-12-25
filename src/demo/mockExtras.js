@@ -162,6 +162,26 @@ const stepDefinitions = [
   },
 ];
 
+const actionTemplates = [
+  {
+    id: '00000000-0000-0000-0000-000000000000', key: 'group_check', name: 'Ask for a check', category: 'dice', from: 'builtin',
+    description: 'Rolls a check and posts it to the chat, from a toolbar button or a chat command.',
+    settings: JSON.stringify([
+      { key: 'title', label: 'What it is called', type: 'text', default: 'Perception' },
+      { key: 'dice', label: 'Dice', type: 'dice', default: '1d20' },
+    ]),
+    start: ['toolbar', 'chatCommand'], command: 'check', hook: 0, forPlayers: true,
+    content: JSON.stringify([{ Type: 'RollDice', Data: { Label: 'Roll', DiceString: '%dice%', PrintToChat: true, ChatTitle: '%playerName%: %title%' } }]),
+  },
+  {
+    id: '00000000-0000-0000-0000-000000000000', key: 'announcement', name: 'Announcement', category: 'session', from: 'builtin',
+    description: 'A button that posts a prepared text to everyone.',
+    settings: JSON.stringify([{ key: 'message', label: 'Text', type: 'longText', default: 'Five minute break!' }]),
+    start: ['toolbar', 'manual'], command: null, hook: 0, forPlayers: false,
+    content: JSON.stringify([{ Type: 'SendChat', Data: { Label: 'Tell everyone', Template: 'Text', Message: '%message%' } }]),
+  },
+];
+
 const hooks = [
   { value: 1, name: 'Player Joined', category: 'Game', description: 'A player joined the game.' },
   { value: 9, name: 'Chat Command', category: 'Chat', description: 'Someone typed a chat command no one else handles.' },
@@ -215,6 +235,7 @@ export function mockExtraAnswers({ gameId, gm }) {
     ['api/addon/action', { id: action.id }, action],
     ['api/addon/stepdefinitions', {}, { stepDefinitions }],
     ['api/addon/hooks', {}, hooks],
+    ['api/addon/actiontemplates', {}, actionTemplates],
     ['api/addon/eventlog', {}, eventLog(gm.name)],
   ];
 }
