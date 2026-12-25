@@ -71,6 +71,7 @@ const FIXED_OPTIONS = {
   findkind: [
     ["tokens", "Tokens on a map"], ["elements", "Everything on a map"], ["cards", "Cards"], ["maps", "Maps"],
     ["battleMaps", "Battle map views"], ["players", "Players"], ["actions", "Actions"], ["layouts", "Layouts"],
+    ["playlists", "Playlists and soundboards"], ["materials", "Materials (pictures, sounds, files)"],
   ].map(([value, label]) => ({ value, label: `${label} · ${value}` })),
   // The property steps' Of (empty: the entity in ParentId).
   propertyowner: [
