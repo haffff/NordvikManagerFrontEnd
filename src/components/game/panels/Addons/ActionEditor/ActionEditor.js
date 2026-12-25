@@ -243,7 +243,7 @@ export const ActionEditor = ({ draft, stepDefinitions, hooks, actions, onSave, o
     return outputsOf(step, defsByType[step.Type], known);
   };
 
-  const badSettings = readSettings(action.settings).filter((s) => s.type === "number" && settingProblem(s, settingValue(s)));
+  const badSettings = readSettings(action.settings).filter((s) => settingValue(s).trim() && settingProblem(s, settingValue(s)));
   const save = () => {
     // The server would refuse the whole save: show which one instead.
     if (badSettings.length) { setTab("settings"); return; }

@@ -129,6 +129,8 @@ describe("settings", () => {
     expect(settingProblem({ type: "number", max: 5 }, "6")).toMatch(/At most 5/);
     expect(settingProblem({ type: "number" }, "x")).toMatch(/number/);
     expect(settingProblem({ type: "number", min: 1 }, "")).toBeNull();
+    expect(settingProblem({ type: "color" }, "#12")).toMatch(/colour/);
+    expect(settingProblem({ type: "color" }, "#e94560")).toBeNull();
     expect(settingProblem({ type: "sound", required: true }, "")).toMatch(/Fill/);
   });
 });

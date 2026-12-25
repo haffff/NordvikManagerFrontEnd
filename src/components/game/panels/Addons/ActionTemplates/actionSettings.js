@@ -19,6 +19,9 @@ export const settingValue = (setting) => String(setting.value ?? setting.default
 export const withValues = (settings, values) => JSON.stringify(readSettings(settings).map((s) =>
   (Object.hasOwn(values, s.key) ? { ...s, value: String(values[s.key] ?? "") } : s)));
 
+// As the server's ActionSettings.ColorPattern.
+const COLOR = /^(#[0-9a-f]{3,8}|rgba?\([0-9., %]+\)|[a-z]{3,30})$/i;
+
 /** What's wrong with a value, in words, or null. The server checks the same. */
 export function settingProblem(setting, value) {
   const text = String(value ?? "").trim();
@@ -29,5 +32,6 @@ export function settingProblem(setting, value) {
     if (setting.min != null && n < setting.min) return `At least ${setting.min}.`;
     if (setting.max != null && n > setting.max) return `At most ${setting.max}.`;
   }
+  if (setting.type === "color" && !COLOR.test(text)) return "A colour, e.g. #e94560.";
   return null;
 }
