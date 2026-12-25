@@ -19,6 +19,7 @@ export const PANEL_HELP = Object.freeze({
   CardsPanel: { text: 'Your cards: character sheets, notes and more.', docUrl: guide('cards') },
   CardSettingsPanel: { text: 'This card\'s owner, token and permissions.', docUrl: guide('cards#card-settings') },
   MaterialsPanel: { text: 'Pictures, sounds and other files of the game.', docUrl: guide('materials') },
+  SharedContentPanel: { text: 'Pictures and property packs (ready-made cards) other people shared, to add to your game.', docUrl: guide('shared-content') },
   PlayersPanel: { text: 'Everyone in the game, and who is online.', docUrl: guide('players-and-settings#the-players-window') },
   AdminPlayersPanel: { text: 'Players\' settings, and kicking a player.', docUrl: guide('players-and-settings#managing-players-gm') },
   PlayerSettingsPanel: { text: 'Name, avatar and colour; volumes and cache for this browser; connecting your own AI app.', docUrl: guide('players-and-settings#your-player-settings') },

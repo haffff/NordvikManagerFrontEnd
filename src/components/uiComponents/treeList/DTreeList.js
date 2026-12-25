@@ -109,6 +109,9 @@ const FolderLabel = React.memo(({ id, name, icon, color, treeId, node, actions, 
                     <DropDownItem name="Edit Folder" icon={FaEdit} onClick={() => actions.onEditFolder(node)} />
                     <DropDownItem name="Delete Folder" icon={FaMinusCircle} onClick={() => actions.onDeleteFolder(node)} />
                     <DropDownItem name="Delete All" icon={FaTrashAlt} onClick={() => actions.onDeleteAllFolder(node)} />
+                    {actions.getFolderActions().map((action) => (
+                        <DropDownItem key={action.name} name={action.name} icon={action.icon} onClick={() => action.onClick(actions.getFolderContext(node))} />
+                    ))}
                 </>}
                 {folderViewId && <AddonMenuItems viewId={folderViewId} separator={canEdit} />}
             </MenuContent>
@@ -277,6 +280,9 @@ export const DTreeList = ({
     // the Cards panel and "cards_folder" for a folder there. A folder's items get
     // folderId, folderName and itemIds (every item in it, subfolders included).
     addonMenu,
+    // More items for a folder's right-click menu, for whoever can edit folders:
+    // [{ name, icon, onClick({ folderId, folderName, itemIds }) }].
+    folderActions,
     // What the tree holds for Duplicate / Export JSON / Import JSON ("map", "card",
     // "template", "view", "playlist", "soundboard"; see helpers/entityTransfer.js). Offered
     // to whoever can edit folders (Edit on the game, which the server checks too).
@@ -326,6 +332,8 @@ export const DTreeList = ({
     canEditFoldersRef.current = canEditFolders;
     const addonMenuRef = React.useRef(addonMenu);
     addonMenuRef.current = addonMenu;
+    const folderActionsRef = React.useRef(folderActions);
+    folderActionsRef.current = folderActions;
     const canTransfer = Boolean(transferKind) && Boolean(canEditFolders);
     const transferRef = React.useRef({ kind: transferKind, enabled: canTransfer });
     transferRef.current = { kind: transferKind, enabled: canTransfer };
@@ -370,11 +378,14 @@ export const DTreeList = ({
         canEditFolders:    () => canEditFoldersRef.current,
         getAddonMenu:      () => addonMenuRef.current,
         // What a folder's addon menu items get: the folder, and the ids of the items in it
-        // (subfolders included) that this list shows.
+        // (subfolders included) that this list shows, in its order.
+        getFolderActions:  () => folderActionsRef.current ?? [],
         getFolderContext:  (node) => {
             const shown = new Set((itemsRef.current ?? []).map(x => x?.id));
+            const order = new Map(treeOrder(nodesRef.current).map((id, i) => [id, i]));
             const itemIds = collectDescendants(node?.id, treeItemsRef.current)
                 .filter(x => !x.isFolder && shown.has(x.targetId))
+                .sort((a, b) => order.get(a.id) - order.get(b.id))
                 .map(x => x.targetId);
             return { folderId: node?.id, folderName: node?.name ?? "", itemIds };
         },
@@ -402,22 +413,44 @@ export const DTreeList = ({
     }, [selectedItemOverwrite]);
 
     // ── loading ────────────────────────────────────────────────────────────────
-    const fetchTree = React.useCallback(() => {
+    // One load at a time: asked for meanwhile (a pack's cards arrive one by one), it runs once more after.
+    // After a dropped connection a new load replaces the running one, whose answer may be lost.
+    const loadRef = React.useRef({ id: 0, running: false, again: false });
+    const startLoad = React.useCallback(() => {
         if (!entityTypeRef.current) return;
+        const load = loadRef.current;
+        const id = ++load.id;
+        load.running = true;
+        load.again = false;
+        const done = () => {
+            load.running = false;
+            if (load.again) startLoad();
+        };
         setLoading(true);
         setLoadFailed(false);
-        const failed = () => { setLoading(false); setLoadFailed(true); };
+        const failed = () => {
+            if (id !== load.id) return;
+            setLoading(false);
+            setLoadFailed(true);
+            done();
+        };
         WebHelper.get(
             `battlemap/getTree?entityType=${entityTypeRef.current}`,
             (response) => {
+                if (id !== load.id) return;
                 setLoading(false);
                 setTreeItems(Array.isArray(response) ? response : []);
+                done();
             },
             failed,
             // No answer at all (timeout, connection reset): without this the spinner never stopped.
             failed,
         );
     }, []);
+    const fetchTree = React.useCallback(() => {
+        if (loadRef.current.running) loadRef.current.again = true;
+        else startLoad();
+    }, [startLoad]);
 
     React.useEffect(() => {
         if (refreshRef) refreshRef.current = fetchTree;
@@ -429,7 +462,7 @@ export const DTreeList = ({
     }, [entityType, fetchTree]);
 
     // Back after a dropped connection: folders and moves made meanwhile never arrived.
-    useResync(fetchTree);
+    useResync(startLoad);
 
     // ── server sync ────────────────────────────────────────────────────────────
     const handleMessage = React.useCallback((response) => {

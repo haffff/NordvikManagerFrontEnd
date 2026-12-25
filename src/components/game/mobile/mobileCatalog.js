@@ -11,6 +11,7 @@ import { FaWrench } from "@react-icons/all-files/fa/FaWrench";
 import { FaUser } from "@react-icons/all-files/fa/FaUser";
 import { FaHammer } from "@react-icons/all-files/fa/FaHammer";
 import { FaCode } from "@react-icons/all-files/fa/FaCode";
+import { FaImages } from "@react-icons/all-files/fa/FaImages";
 import { FaList } from "@react-icons/all-files/fa/FaList";
 import { FaMap } from "@react-icons/all-files/fa/FaMap";
 import { FaIdCard } from "@react-icons/all-files/fa/FaIdCard";
@@ -26,6 +27,7 @@ import PlayersPanel from "../panels/PlayersPanel";
 import MaterialsPanel from "../panels/MaterialsPanel";
 import PlaylistsPanel from "../panels/PlaylistsPanel";
 import SoundboardPanel from "../panels/SoundboardPanel";
+import SharedContentPanel from "../panels/SharedContentPanel";
 import AdminPlayersPanel from "../panels/AdminPlayersPanel";
 import GameSettingsPanel from "../settings/GameSettingsPanel";
 import PlayerSettingsPanel from "../settings/PlayerSettingsPanel";
@@ -35,10 +37,12 @@ import TemplatesPanel from "../panels/Addons/TemplatesPanel";
 import ActionsPanel from "../panels/Addons/ActionsPanel";
 import DebugConsolePanel from "../panels/Addons/DebugConsolePanel";
 import EventLogPanel from "../panels/Addons/EventLogPanel";
+import { sharedContentAvailable } from "../../../helpers/sharedContent";
 
 // What the mobile "+" dialog offers: the toolbar's View, Settings and Addons menus,
 // grouped. `key` is the panel's PanelsList key (it also picks the tab's icon and
 // default title); requiresEdit entries are for GMs, as in the menus.
+// `available`: left out where it says no (this app can't do it).
 // Layouts, pop-out and keyboard shortcuts have no place on a phone; the map tools are
 // a button on each battle map tab (MapToolsButton).
 export const MOBILE_SECTIONS = [
@@ -59,6 +63,7 @@ export const MOBILE_SECTIONS = [
       { key: "PlaylistsPanel", name: "Playlists", icon: FaMusic, requiresEdit: true, create: ({ state }) => <PlaylistsPanel state={state} /> },
       { key: "SoundboardPanel", name: "Soundboard", icon: FaVolumeUp, requiresEdit: true, create: ({ state }) => <SoundboardPanel state={state} /> },
       { key: "AdminPlayersPanel", name: "Manage players", icon: FaUserCog, requiresEdit: true, create: ({ state }) => <AdminPlayersPanel state={state} /> },
+      { key: "SharedContentPanel", name: "Shared content", icon: FaImages, requiresEdit: true, available: sharedContentAvailable, create: () => <SharedContentPanel /> },
       { key: "GameSettingsPanel", name: "Game settings", icon: FaWrench, requiresEdit: true, create: () => <GameSettingsPanel /> },
     ],
   },

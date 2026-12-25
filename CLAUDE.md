@@ -96,6 +96,10 @@ The GM app with its GM backend running in the same tab: the browser host (`Nordv
 - **The tab is the server.** The host drawer (`HostDrawer`, top right) shows the host info and how many games run; leaving the page while one runs asks first; `WebRTCManager` never switches to another build in host mode (the two are built together).
 - `isPlayerMode()` is false: it's the GM's app, with the GM's token refresh through the backend (the host holds the Central login).
 
+### Shared content (Central's content browser)
+
+`SharedContentPanel` (opened from the Addons menu, the Materials panel's top row and the phone's "+") lists images and property packs shared on Central and adds one to the game's materials or cards, through the GM server's `api/Content` (`helpers/sharedContent.js`). These calls use `WebHelper` on purpose, not `ActiveWebHelper`: the server asks Central with the login in the caller's cookies, which the data channel doesn't carry. So the player client and the demo don't offer it (`sharedContentAvailable()`), co-GMs included. A material's `author`, `licence`, `sourceUrl` and `centralContentId` are its credits (`creditLine`, shown in the Materials preview). Making a pack (`MakePackDialog`, from a folder's or card's right-click menu in the Cards panel) needs no Central login, so it does use `ActiveWebHelper`; the file is then uploaded on Central's `/content` page. A pack's cards arrive as one `card_add` each, so `DTreeList` loads its tree one request at a time.
+
 ### State Management
 
 No Redux. State lives in local component state (`useState`), singleton managers (`ClientMediator`, `WebRTCManager`), refs (`useRef` heavily used in `Game.js`), and `DragOptimizationContext` (drag performance only).

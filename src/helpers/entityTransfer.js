@@ -136,8 +136,11 @@ export function parseExport(text) {
 export const exportFileName = (exported) =>
   `${(exported.name || exported.kind).replace(/[\\/:*?"<>|]+/g, "_")}.${exported.kind}.json`;
 
-export function downloadJson(fileName, value) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }));
+export const downloadJson = (fileName, value) => saveTextFile(fileName, JSON.stringify(value, null, 2));
+
+/** Hands a JSON text to the browser as a download. */
+export function saveTextFile(fileName, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
   const link = document.createElement("a");
   link.href = url;
   link.download = fileName;
