@@ -498,6 +498,34 @@ describe('DTreeList when the list gets no answer', () => {
   });
 });
 
+// The connection dropped while the list was loading: its answer never comes, so the load
+// after the reconnect doesn't wait for it.
+describe('DTreeList after a dropped connection', () => {
+
+  it('loads at once, and ignores a late answer to the lost load', async () => {
+    const subscribed = [];
+    ActiveTransportManager.Subscribe = (name, handler) => subscribed.push(handler);
+    ActiveTransportManager.Unsubscribe = () => {};
+    const loads = [];
+    WebHelper.get.mockReset();
+    WebHelper.get.mockImplementation((url, onok, onerror, onException) => loads.push({ onok, onException }));
+    const { unmount } = renderWithProviders(<div style={{ height: 600 }}><DTreeList entityType="Card" items={items} /></div>);
+    expect(loads).toHaveLength(1);
+
+    act(() => subscribed.forEach((handler) => handler({ command: '__channel_ready__', reconnected: true })));
+    expect(loads).toHaveLength(2);
+    act(() => loads[1].onok(tree));
+    expect(await screen.findByText('Goblin')).toBeTruthy();
+
+    act(() => loads[0].onException(new Error('WebRTC API timeout')));
+    expect(screen.queryByText(/Couldn't refresh/)).toBeNull();
+    expect(loads).toHaveLength(2);
+    unmount();
+    delete ActiveTransportManager.Subscribe;
+    delete ActiveTransportManager.Unsubscribe;
+  });
+});
+
 // A folder's right-click menu with addon items (Add Menu Item, e.g. Location "cards_folder").
 describe('DTreeList folder addon menu', () => {
   beforeEach(() => {

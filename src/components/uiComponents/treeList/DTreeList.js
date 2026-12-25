@@ -414,24 +414,30 @@ export const DTreeList = ({
 
     // ── loading ────────────────────────────────────────────────────────────────
     // One load at a time: asked for meanwhile (a pack's cards arrive one by one), it runs once more after.
-    const loadRef = React.useRef({ running: false, again: false });
-    const fetchTree = React.useCallback(() => {
+    // After a dropped connection a new load replaces the running one, whose answer may be lost.
+    const loadRef = React.useRef({ id: 0, running: false, again: false });
+    const startLoad = React.useCallback(() => {
         if (!entityTypeRef.current) return;
         const load = loadRef.current;
-        if (load.running) { load.again = true; return; }
+        const id = ++load.id;
         load.running = true;
+        load.again = false;
         const done = () => {
             load.running = false;
-            if (!load.again) return;
-            load.again = false;
-            fetchTree();
+            if (load.again) startLoad();
         };
         setLoading(true);
         setLoadFailed(false);
-        const failed = () => { setLoading(false); setLoadFailed(true); done(); };
+        const failed = () => {
+            if (id !== load.id) return;
+            setLoading(false);
+            setLoadFailed(true);
+            done();
+        };
         WebHelper.get(
             `battlemap/getTree?entityType=${entityTypeRef.current}`,
             (response) => {
+                if (id !== load.id) return;
                 setLoading(false);
                 setTreeItems(Array.isArray(response) ? response : []);
                 done();
@@ -441,6 +447,10 @@ export const DTreeList = ({
             failed,
         );
     }, []);
+    const fetchTree = React.useCallback(() => {
+        if (loadRef.current.running) loadRef.current.again = true;
+        else startLoad();
+    }, [startLoad]);
 
     React.useEffect(() => {
         if (refreshRef) refreshRef.current = fetchTree;
@@ -452,7 +462,7 @@ export const DTreeList = ({
     }, [entityType, fetchTree]);
 
     // Back after a dropped connection: folders and moves made meanwhile never arrived.
-    useResync(fetchTree);
+    useResync(startLoad);
 
     // ── server sync ────────────────────────────────────────────────────────────
     const handleMessage = React.useCallback((response) => {
