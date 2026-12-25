@@ -73,13 +73,16 @@ const Sidebar = ({ actions, hooks, stepTypes, loading, loadFailed, onRetry, sele
 
   return (
     <Flex direction="column" h="100%" bg={T.surface} overflow="hidden">
-      <HStack px={3} py={2} gap={2} flexShrink={0} borderBottomWidth="1px" borderColor={T.border}>
+      {/* The buttons go under the title when the list is narrow, never out of sight. */}
+      <HStack px={3} py={2} gap={2} flexWrap="wrap" flexShrink={0} borderBottomWidth="1px" borderColor={T.border}>
         <Text fontSize="xs" fontWeight="semibold" color="gray.400" textTransform="uppercase" letterSpacing="wider" flex={1}>Actions</Text>
         {!loading && <Badge variant="subtle" colorPalette="gray" fontSize="2xs">{actions.length}</Badge>}
-        <DListItemButton label="Running actions" icon={FaTasks} onClick={onShowRunning} />
-        <DListItemButton label="Action templates" icon={FaMagic} onClick={onBrowse} />
-        <DListItemButton label="Import action JSON" icon={FaFileImport} onClick={() => setCreating("json")} />
-        <DListItemButton label="New action" icon={FaPlus} onClick={() => setCreating("")} />
+        <HStack gap={2}>
+          <DListItemButton label="Running actions" icon={FaTasks} onClick={onShowRunning} />
+          <DListItemButton label="Action templates" icon={FaMagic} onClick={onBrowse} />
+          <DListItemButton label="Import action JSON" icon={FaFileImport} onClick={() => setCreating("json")} />
+          <DListItemButton label="New action" icon={FaPlus} onClick={() => setCreating("")} />
+        </HStack>
       </HStack>
       {creating !== false && (
         <NewActionForm key={creating} startWith={creating} stepTypes={stepTypes} onBrowse={() => { setCreating(false); onBrowse(); }} onCancel={() => setCreating(false)} onCreate={(p, n, t) => { onCreate(p, n, t); setCreating(false); }} />

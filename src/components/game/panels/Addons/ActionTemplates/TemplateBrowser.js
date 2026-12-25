@@ -31,7 +31,7 @@ const Pick = ({ label, value, onChange, children }) => (
 const FieldLabel = ({ children }) => <Text fontSize="xs" color="gray.300" fontWeight="medium" mb="2px">{children}</Text>;
 
 const TemplateCard = ({ template, onOpen }) => (
-  <Box as="button" textAlign="left" p={3} bg={T.raised} borderWidth="1px" borderColor={T.border} borderRadius="md"
+  <Flex as="button" direction="column" align="flex-start" textAlign="left" p={3} bg={T.raised} borderWidth="1px" borderColor={T.border} borderRadius="md"
     _hover={{ borderColor: "gray.500" }} onClick={onOpen}>
     <Text fontSize="sm" fontWeight="semibold" color="white">{template.name}</Text>
     <Text fontSize="xs" color={T.muted} mt={1} lineClamp={3}>{template.description}</Text>
@@ -39,7 +39,7 @@ const TemplateCard = ({ template, onOpen }) => (
       <Badge size="xs" variant="subtle">{templateCategoryName(template.category)}</Badge>
       <Badge size="xs" variant="subtle" colorPalette={template.from === "builtin" ? "gray" : "blue"}>{templateFromName(template)}</Badge>
     </HStack>
-  </Box>
+  </Flex>
 );
 
 const Steps = ({ steps, defsByType, depth = 0 }) => steps.map((step, i) => (
