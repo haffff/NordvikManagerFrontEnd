@@ -6,7 +6,8 @@ import { renderWithProviders } from '../../../setupTests';
 const { perms } = vi.hoisted(() => ({ perms: { canEditGame: false, isLocalAdmin: false } }));
 
 vi.mock('../../uiComponents/base/BasePanel', () => ({ BasePanel: ({ children }) => <div>{children}</div> }));
-vi.mock('../../uiComponents/base/CollectionSyncer', () => ({ default: () => null }));
+const sync = vi.hoisted(() => ({ onAdd: null }));
+vi.mock('../../uiComponents/base/CollectionSyncer', () => ({ default: ({ onAdd }) => { sync.onAdd = onAdd; return null; } }));
 vi.mock('@hlorenzi/react-dockable', () => ({ useContentContext: () => ({ setTitle: vi.fn() }) }));
 vi.mock('../../../contexts/PermissionsContext', () => ({
   usePermissions: () => ({ ...perms, hasEntityPermission: () => perms.canEditGame }),
@@ -22,9 +23,15 @@ const view = vi.hoisted(() => ({ thumbnails: true, bodies: false }));
 vi.mock('../../../host/hostInfo', () => ({ useHasThumbnails: () => view.thumbnails }));
 vi.mock('../../uiComponents/base/List/DTreeListItem', () => ({ default: ({ children }) => <div>{children}</div> }));
 vi.mock('../../uiComponents/ResourceImage', () => ({ default: ({ id, thumbnail }) => <img alt="" data-testid={`image-${id}${thumbnail ? '-thumbnail' : ''}`} /> }));
+// Each tree hands out how to load its folders again, as the real one does.
+const trees = vi.hoisted(() => {
+  const refreshed = new Set();
+  return { refreshed, mount: (ref) => { if (ref) ref.current = () => { refreshed.add(ref); }; return null; } };
+});
 vi.mock('../../uiComponents/treeList/DTreeList', () => ({
-  default: ({ renderAddRow, onGenerateEditButtons, generateItem }) => (
+  default: ({ renderAddRow, onGenerateEditButtons, generateItem, refreshRef }) => (
     <>
+      {trees.mount(refreshRef)}
       {renderAddRow ? renderAddRow(null) : null}
       {view.bodies && generateItem && SAMPLE_ITEMS.map((item) => <div key={item.id} data-testid={`body-${item.id}`}>{generateItem(item)}</div>)}
       {onGenerateEditButtons && SAMPLE_ITEMS.map((item) => <div key={item.id} data-testid={`item-${item.id}`}>{onGenerateEditButtons(item)}</div>)}
@@ -70,6 +77,27 @@ describe('MaterialsPanel', () => {
     perms.isLocalAdmin = false;
     view.thumbnails = true;
     view.bodies = false;
+  });
+
+  // A GM has two lists, My Materials and All Resources: what's added must show in both.
+  it('loads the folders of both lists again when a material is added', () => {
+    perms.canEditGame = true;
+    renderWithProviders(<MaterialsPanel state={{}} />);
+    trees.refreshed.clear();
+
+    sync.onAdd();
+
+    expect(trees.refreshed.size).toBe(2);
+  });
+
+  it('offers shared content to whoever runs the game', () => {
+    const { unmount } = renderWithProviders(<MaterialsPanel state={{}} />);
+    expect(screen.queryByText('Shared content…')).toBeNull();
+    unmount();
+
+    perms.canEditGame = true;
+    renderWithProviders(<MaterialsPanel state={{}} />);
+    expect(screen.getAllByText('Shared content…').length).toBeGreaterThan(0);
   });
 
   // A game hosted in a browser has no thumbnails: each preview would be the whole image.

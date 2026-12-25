@@ -88,7 +88,7 @@ export function AddTabDialog({ open, onClose, state, gameDataManagerRef, onAbout
   const addonSections = addonCommandSections({ getItems: getMenuItems, toolbarButtons, canEditGame });
 
   const sections = MOBILE_SECTIONS
-    .map((section) => ({ ...section, entries: section.entries.filter((e) => !e.requiresEdit || canEditGame) }))
+    .map((section) => ({ ...section, entries: section.entries.filter((e) => (!e.requiresEdit || canEditGame) && (e.available?.() ?? true)) }))
     .filter((section) => section.entries.length > 0);
 
   return (
