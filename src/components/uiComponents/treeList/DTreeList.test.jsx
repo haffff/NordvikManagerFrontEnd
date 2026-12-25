@@ -349,6 +349,46 @@ describe('DTreeList "Move to folder…"', () => {
   });
 });
 
+describe('DTreeList folderActions', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    WebHelper.get.mockImplementation((url, ok) => ok([
+      { id: 'maps', isFolder: true, name: 'Maps', head: true, entryType: 'Card' },
+      { id: 'e-orc', targetId: 'orc', entryType: 'Card', parentId: 'maps' },
+      { id: 'e-goblin', targetId: 'goblin', head: true, next: 'e-orc', entryType: 'Card', parentId: 'maps' },
+    ]));
+  });
+  const renderTree = (props) =>
+    renderWithProviders(<div style={{ height: 600 }}><DTreeList entityType="Card" items={items} canEditFolders {...props} /></div>);
+
+  it('are in a folder\'s menu, and get what is in it as it is listed', async () => {
+    const onClick = vi.fn();
+    renderTree({ folderActions: [{ name: 'Make it', onClick }] });
+    fireEvent.contextMenu(await screen.findByText('Maps'));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Make it' }));
+
+    expect(onClick).toHaveBeenCalledWith({ folderId: 'maps', folderName: 'Maps', itemIds: ['goblin', 'orc'] });
+  });
+
+  it('loads the tree one at a time, and once more for all that was asked meanwhile', async () => {
+    const answers = [];
+    WebHelper.get.mockImplementation((url, ok) => answers.push(ok));
+    const refreshRef = { current: null };
+    renderTree({ refreshRef });
+    expect(answers).toHaveLength(1);
+
+    act(() => { for (let i = 0; i < 50; i++) refreshRef.current(); });
+    expect(answers).toHaveLength(1);
+    act(() => answers[0](tree));
+    expect(answers).toHaveLength(2);
+    act(() => answers[1](tree));
+    expect(answers).toHaveLength(2);
+    act(() => refreshRef.current());
+    expect(answers).toHaveLength(3);
+  });
+});
+
 describe('DTreeList "Create Folder Here"', () => {
   beforeEach(() => {
     vi.clearAllMocks();

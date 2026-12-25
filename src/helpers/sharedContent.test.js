@@ -1,7 +1,7 @@
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { WebHelper } from './WebHelper';
 import { ActiveWebHelper } from './transport';
-import { addContent, contentPreview, creditLine, listContent, sharedContentAvailable } from './sharedContent';
+import { addContent, contentPreview, creditLine, listContent, makePack, sharedContentAvailable } from './sharedContent';
 
 const answer = (status, body) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status });
 
@@ -25,6 +25,18 @@ describe('sharedContent', () => {
     const [url, options] = fetch.mock.calls[0];
     expect(url).toBe(`${WebHelper.ApiAddress}/Content/List?q=old%20mill%26x&type=map&page=2&gameid=game-1`);
     expect(options.credentials).toBe('include');
+  });
+
+  it('makes a pack over whichever way the game is connected, and gives the reason when it cannot', async () => {
+    const post = vi.spyOn(ActiveWebHelper, 'postAsync');
+    post.mockResolvedValueOnce({ status: 200, body: { json: '{}', cards: 1, template: 'T', leftOut: [] } });
+    await expect(makePack(['a'])).resolves.toMatchObject({ json: '{}', cards: 1 });
+    expect(post).toHaveBeenCalledWith('Content/MakePack', { cardIds: ['a'] });
+
+    post.mockResolvedValueOnce({ status: 400, body: { error: 'One template.' } });
+    await expect(makePack(['a'])).rejects.toMatchObject({ message: 'One template.' });
+    post.mockResolvedValueOnce(undefined);
+    await expect(makePack(['a'])).rejects.toThrow(/try again/);
   });
 
   it('gives the server\'s reason when it refuses', async () => {

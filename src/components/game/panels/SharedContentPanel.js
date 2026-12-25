@@ -4,6 +4,7 @@ import * as Dockable from '@hlorenzi/react-dockable';
 import { FaArrowLeft } from '@react-icons/all-files/fa/FaArrowLeft';
 import { FaCheck } from '@react-icons/all-files/fa/FaCheck';
 import { FaDownload } from '@react-icons/all-files/fa/FaDownload';
+import { FaClone } from '@react-icons/all-files/fa/FaClone';
 import { FaImage } from '@react-icons/all-files/fa/FaImage';
 import { BasePanel } from '../../uiComponents/base/BasePanel';
 import Subscribable from '../../uiComponents/base/Subscribable';
@@ -12,7 +13,8 @@ import { centralPageUrl } from '../../../helpers/centralPage';
 import { useResync } from '../../../helpers/resync';
 import { safeExternalUrl } from '../../../helpers/safeUrl';
 import {
-  CONTENT_TYPES, SharedContentError, addContent, contentPreview, contentTypeName, licenceOf, listContent, sharedContentAvailable,
+  CONTENT_TYPES, SharedContentError, addContent, cardsText, contentPreview, contentTypeName, isPack, licenceOf, listContent, packContents,
+  sharedContentAvailable,
 } from '../../../helpers/sharedContent';
 
 const SEARCH_DELAY_MS = 350;
@@ -43,7 +45,12 @@ const ItemCard = ({ item, onOpen }) => (
     textAlign="left" minWidth={0} borderWidth="1px" borderRadius="md" overflow="hidden" cursor="pointer"
     _hover={{ bg: 'whiteAlpha.100' }} _focusVisible={{ outline: '2px solid', outlineColor: 'blue.400' }}
   >
-    <Preview item={item} height="110px" />
+    {isPack(item) ? (
+      <Flex direction="column" align="center" justify="center" gap="6px" height="110px" bg="blackAlpha.400">
+        <Icon as={FaClone} boxSize={6} opacity={0.5} />
+        <Text fontSize="sm">{cardsText(item.entries)}</Text>
+      </Flex>
+    ) : <Preview item={item} height="110px" />}
     <Box padding="6px 8px">
       <Text fontSize="sm" truncate title={item.title}>{item.title}</Text>
       <Flex gap="6px" align="center" minHeight="20px">
@@ -61,9 +68,42 @@ const Field = ({ label, children }) => (
   </Flex>
 );
 
+// A pack's cards, each opening to its values.
+const PackEntries = ({ entries }) => (
+  <Box borderWidth="1px" borderRadius="md" maxHeight="260px" overflowY="auto" flexShrink={0} data-testid="pack-entries">
+    {entries.map((entry, i) => (
+      <Box as="details" key={i} fontSize="sm" borderTopWidth={i ? '1px' : 0}>
+        <Box as="summary" padding="4px 8px" cursor="pointer" overflowWrap="anywhere">{entry.name}</Box>
+        <Box padding="0 8px 6px 20px">
+          {entry.properties.map((p) => (
+            <Text key={p.name} fontSize="xs" overflowWrap="anywhere" whiteSpace="pre-wrap"><Text as="span" color="fg.muted">{p.name}: </Text>{p.value}</Text>
+          ))}
+        </Box>
+      </Box>
+    ))}
+  </Box>
+);
+
+/** { pack, error } of a property pack; both null while it loads, and for an image. */
+const usePack = (item) => {
+  const [state, setState] = React.useState({ pack: null, error: null });
+  const id = isPack(item) ? item.id : null;
+  React.useEffect(() => {
+    let current = true;
+    setState({ pack: null, error: null });
+    if (id) packContents(id).then((pack) => { if (current) setState({ pack, error: null }); }, (error) => { if (current) setState({ pack: null, error }); });
+    return () => { current = false; };
+  }, [id]);
+  return state;
+};
+
+const hostOf = (link) => { try { return new URL(link.url).hostname; } catch { return ''; } };
+
 const ItemDetails = ({ item, adding, onAdd, onBack, onTag }) => {
   const source = safeExternalUrl(item.sourceUrl);
   const licence = licenceOf(item.licence);
+  const { pack, error } = usePack(item);
+  const noTemplate = pack && !pack.templateName;
   return (
     <Flex direction="column" gap="10px" padding="10px" overflowY="auto" flex="1" minH={0} data-testid="content-details">
       <Button size="xs" variant="ghost" alignSelf="flex-start" onClick={onBack}><Icon as={FaArrowLeft} /> Back to the list</Button>
@@ -72,12 +112,23 @@ const ItemDetails = ({ item, adding, onAdd, onBack, onTag }) => {
         {item.materialId ? (
           <Badge size="lg" colorPalette="green"><Icon as={FaCheck} /> In this game's Materials</Badge>
         ) : (
-          <Button size="sm" colorPalette="blue" onClick={onAdd} loading={adding} loadingText="Adding…">
+          <Button size="sm" colorPalette="blue" onClick={onAdd} loading={adding} loadingText="Adding…" disabled={isPack(item) && !pack?.templateName}>
             <Icon as={FaDownload} /> Add to my game
           </Button>
         )}
       </Flex>
-      <Preview item={item} height="260px" flexShrink={0} borderRadius="md" />
+      {noTemplate && (
+        <Text fontSize="sm" color="orange.300" role="alert">
+          These cards need the template "{pack.template}", which this game doesn't have. Install the addon it belongs to first.
+        </Text>
+      )}
+      {item.link?.state === 'unreachable' && (
+        <Text fontSize="sm" color="orange.300">This file is kept elsewhere and couldn't be reached lately, so adding it may not work.</Text>
+      )}
+      {!isPack(item) ? <Preview item={item} height="260px" flexShrink={0} borderRadius="md" />
+        : pack ? <PackEntries entries={pack.entries} />
+          : error ? <Text fontSize="sm" role="alert">{error.message}</Text>
+            : <Spinner size="sm" aria-label="Loading" />}
       {item.description && <Text fontSize="sm" whiteSpace="pre-wrap" overflowWrap="anywhere">{item.description}</Text>}
       <Flex direction="column" gap="4px">
         {item.author && <Field label="Author">{item.author}</Field>}
@@ -85,7 +136,9 @@ const ItemDetails = ({ item, adding, onAdd, onBack, onTag }) => {
           {licence.url ? <Link href={licence.url} target="_blank" rel="noopener noreferrer" variant="underline">{licence.name}</Link> : licence.name}
         </Field>
         {source && <Field label="Source"><Link href={source} target="_blank" rel="noopener noreferrer" variant="underline">{source}</Link></Field>}
-        <Field label="Size">{`${item.width} × ${item.height} px, ${sizeText(item.size)}`}</Field>
+        {isPack(item) && <Field label="Template">{pack?.templateName ?? item.template}</Field>}
+        <Field label="Size">{isPack(item) ? cardsText(item.entries) : `${item.width} × ${item.height} px, ${sizeText(item.size)}`}</Field>
+        {item.link && <Field label="Kept on">{hostOf(item.link)}</Field>}
         {item.owner?.name && <Field label="Shared by">{item.owner.name}</Field>}
         {item.tags?.length > 0 && (
           <Field label="Tags">
@@ -99,7 +152,8 @@ const ItemDetails = ({ item, adding, onAdd, onBack, onTag }) => {
   );
 };
 
-// Images people shared on Central, for whoever runs the game to add to it as materials.
+// Images and property packs people shared on Central, for whoever runs the game to add to it as
+// materials and cards.
 export const SharedContentPanel = () => {
   const ctx = Dockable.useContentContext();
   ctx.setTitle('Shared content');
@@ -161,7 +215,11 @@ export const SharedContentPanel = () => {
   const add = async (item) => {
     setAdding((ids) => new Set(ids).add(item.id));
     try {
-      const { id, alreadyAdded } = await addContent(item.id);
+      const { id, alreadyAdded, cards, folder } = await addContent(item.id);
+      if (isPack(item)) {
+        toaster.create({ title: `${cardsText(cards)} added`, description: `They are in the Cards window, in the folder "${folder}".`, type: 'success', duration: 5000 });
+        return;
+      }
       setMaterial((x) => x.id === item.id, id);
       toaster.create({
         title: alreadyAdded ? `"${item.title}" is in this game already` : `"${item.title}" added to Materials`,
@@ -237,7 +295,7 @@ export const SharedContentPanel = () => {
 
           {page && (
             <Text flexShrink={0} padding="6px 8px" fontSize="xs" color="fg.muted" borderTopWidth="1px">
-              <Link href={page} target="_blank" rel="noopener noreferrer" variant="underline">Share your own images, or report one</Link>
+              <Link href={page} target="_blank" rel="noopener noreferrer" variant="underline">Share your own, or report something</Link>
             </Text>
           )}
         </Flex>

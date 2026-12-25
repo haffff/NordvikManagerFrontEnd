@@ -2,7 +2,7 @@ import { WebHelper } from './WebHelper';
 import { ActiveWebHelper } from './transport';
 import { isDemo, isPlayerMode } from './appMode';
 
-// Images shared on Central, through the GM server (api/Content). The server asks Central with the
+// Images and property packs shared on Central, through the GM server (api/Content). The server asks Central with the
 // caller's own Central login, which is in their cookies on that server (or held by the browser
 // host). So this uses WebHelper, not the data channel, which carries no cookies; the player client
 // has no login on the GM server and doesn't offer shared content at all.
@@ -13,7 +13,10 @@ export const CONTENT_TYPES = [
   { value: 'map', label: 'Maps', one: 'Map' },
   { value: 'portrait', label: 'Portraits', one: 'Portrait' },
   { value: 'token', label: 'Tokens', one: 'Token' },
+  { value: 'property_pack', label: 'Property packs', one: 'Property pack' },
 ];
+export const isPack = (item) => item?.type === 'property_pack';
+export const cardsText = (n) => `${n} ${n === 1 ? 'card' : 'cards'}`;
 export const contentTypeName = (type) => CONTENT_TYPES.find((t) => t.value === type)?.one ?? type ?? '';
 
 // Central's licence keys (its services/content/contentService.js). One it adds later shows as its key.
@@ -64,8 +67,21 @@ async function call(method, action, params = {}, body) {
 /** A page of items: { data, page, total, pageSize }; an item the game has carries its materialId. */
 export const listContent = ({ search, type, tag, page = 1 } = {}) => call('GET', 'List', { q: search?.trim(), type, tag, page });
 
-/** Adds an item to the game: { id, name, alreadyAdded }, id being the material's. */
+/** What's in a property pack: { template, templateName, entries: [{ name, properties: [{ name, value }] }] }; templateName is null when the game lacks the template. */
+export const packContents = (id) => call('GET', 'Pack', { id });
+
+/** Adds an item to the game: { id, name, alreadyAdded }, id being the material's; a property pack: { name, cards, folder }. */
 export const addContent = (id) => call('POST', 'Add', {}, { id });
+
+/**
+ * A property pack made from cards of the game: { json, template, cards, leftOut }, json being its
+ * file. Needs only rights in the game, no Central login, so it goes over the data channel too.
+ */
+export async function makePack(cardIds) {
+  const { status, body } = (await ActiveWebHelper.postAsync('Content/MakePack', { cardIds })) ?? {};
+  if (status === 200 && body?.json) return body;
+  throw new SharedContentError(body?.error ?? "The pack couldn't be made. Please try again.", { status });
+}
 
 // Previews, by item: an item's picture never changes, and going back to a list shouldn't load
 // them again. The oldest go first.

@@ -98,7 +98,7 @@ The GM app with its GM backend running in the same tab: the browser host (`Nordv
 
 ### Shared content (Central's content browser)
 
-`SharedContentPanel` (opened from the Addons menu, the Materials panel's top row and the phone's "+") lists images shared on Central and adds one to the game's materials, through the GM server's `api/Content` (`helpers/sharedContent.js`). These calls use `WebHelper` on purpose, not `ActiveWebHelper`: the server asks Central with the login in the caller's cookies, which the data channel doesn't carry. So the player client and the demo don't offer it (`sharedContentAvailable()`), co-GMs included. A material's `author`, `licence`, `sourceUrl` and `centralContentId` are its credits (`creditLine`, shown in the Materials preview).
+`SharedContentPanel` (opened from the Addons menu, the Materials panel's top row and the phone's "+") lists images and property packs shared on Central and adds one to the game's materials or cards, through the GM server's `api/Content` (`helpers/sharedContent.js`). These calls use `WebHelper` on purpose, not `ActiveWebHelper`: the server asks Central with the login in the caller's cookies, which the data channel doesn't carry. So the player client and the demo don't offer it (`sharedContentAvailable()`), co-GMs included. A material's `author`, `licence`, `sourceUrl` and `centralContentId` are its credits (`creditLine`, shown in the Materials preview). Making a pack (`MakePackDialog`, from a folder's or card's right-click menu in the Cards panel) needs no Central login, so it does use `ActiveWebHelper`; the file is then uploaded on Central's `/content` page. A pack's cards arrive as one `card_add` each, so `DTreeList` loads its tree one request at a time.
 
 ### State Management
 

@@ -13,12 +13,12 @@ vi.mock('../../ui/toaster', () => ({ toaster: { create: vi.fn() } }));
 vi.mock('../../../helpers/centralPage', () => ({ centralPageUrl: (path) => `https://central.test${path}` }));
 vi.mock('../../../helpers/sharedContent', async (importOriginal) => ({
   ...(await importOriginal()),
-  listContent: vi.fn(), addContent: vi.fn(), contentPreview: vi.fn(async () => 'data:image/webp;base64,AQID'), sharedContentAvailable: vi.fn(() => true),
+  listContent: vi.fn(), addContent: vi.fn(), packContents: vi.fn(), contentPreview: vi.fn(async () => 'data:image/webp;base64,AQID'), sharedContentAvailable: vi.fn(() => true),
 }));
 
 import { SharedContentPanel } from './SharedContentPanel';
 import { toaster } from '../../ui/toaster';
-import { SharedContentError, addContent, listContent, sharedContentAvailable } from '../../../helpers/sharedContent';
+import { SharedContentError, addContent, listContent, packContents, sharedContentAvailable } from '../../../helpers/sharedContent';
 
 const item = (id, more = {}) => ({
   id, title: `Item ${id}`, type: 'map', tags: ['water'], licence: 'cc-by-4.0', author: 'Ann', sourceUrl: 'https://example.com/mill',
@@ -68,6 +68,45 @@ describe('SharedContentPanel', () => {
 
     await waitFor(() => expect(toaster.create).toHaveBeenCalledWith(expect.objectContaining({ type: 'error', description: 'Uploads are full.' })));
     expect(screen.getByRole('button', { name: /Add to my game/ })).toBeEnabled();
+  });
+
+  describe('a property pack', () => {
+    const contents = { template: 'dnd5e_character', templateName: 'Character', entries: [{ name: 'Goblin', properties: [{ name: 'hp', value: '7' }] }] };
+    const openPack = async () => {
+      listContent.mockResolvedValue(page([item('p', { type: 'property_pack', template: 'dnd5e_character', entries: 1, width: null, height: null })]));
+      renderWithProviders(<SharedContentPanel />);
+      await user.click(await screen.findByRole('button', { name: 'Item p' }));
+    };
+
+    it('shows its cards, and adds them as often as asked', async () => {
+      packContents.mockResolvedValue(contents);
+      addContent.mockResolvedValue({ name: 'Item p', alreadyAdded: false, cards: 1, folder: 'Item p' });
+      await openPack();
+      expect(await screen.findByText('Goblin')).toBeInTheDocument();
+      expect(screen.getByText('Character')).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: /Add to my game/ }));
+
+      await waitFor(() => expect(toaster.create).toHaveBeenCalledWith(expect.objectContaining({ title: '1 card added', type: 'success' })));
+      expect(screen.getByRole('button', { name: /Add to my game/ })).toBeEnabled();
+    });
+
+    it('says which template is missing, and does not add it', async () => {
+      packContents.mockResolvedValue({ ...contents, templateName: null });
+      await openPack();
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('"dnd5e_character"');
+      expect(screen.getByRole('button', { name: /Add to my game/ })).toBeDisabled();
+    });
+  });
+
+  it('tells where a linked file is kept, and that it could not be reached', async () => {
+    listContent.mockResolvedValue(page([item('a', { link: { url: 'https://files.example.com/a.png', state: 'unreachable' } })]));
+    renderWithProviders(<SharedContentPanel />);
+    await user.click(await screen.findByRole('button', { name: 'Item a' }));
+
+    expect(screen.getByText('files.example.com')).toBeInTheDocument();
+    expect(screen.getByText(/couldn't be reached lately/)).toBeInTheDocument();
   });
 
   it('never links to an address that is not a web page', async () => {
