@@ -96,10 +96,24 @@ describe("actionsFrom", () => {
     }]);
   });
 
-  it("lets players in when asked", () => {
+  it("lets players in when asked, in the Game menu they see", () => {
     const [main, placing] = actionsFrom(template(), { ...filled, start: "toolbar", players: true });
     expect(main.genericPermission).toBe(2);
-    expect(JSON.parse(placing.content)[0]).toMatchObject({ Type: "AddToolbarButton", Data: { GmOnly: false } });
+    expect(placing.name).toBe("Fire ball (menu)");
+    expect(JSON.parse(placing.content)[0]).toMatchObject({
+      Type: "AddMenuItem", Data: { Location: "game", SubMenuId: "game_actions", SubMenuName: "Actions", GmOnly: false },
+    });
+  });
+
+  // The top bar stays short: a GM's toolbar action goes under Addons → Actions, unless asked for a button.
+  it("puts a toolbar start in the Addons menu for GMs, or a button of its own", () => {
+    const [, menu] = actionsFrom(template(), { ...filled, start: "toolbar" });
+    expect(JSON.parse(menu.content)[0]).toMatchObject({ Type: "AddMenuItem", Data: { Location: "addons", SubMenuId: "addons_actions", GmOnly: true } });
+    expect(menu.description).toContain("Addons → Actions");
+
+    const [, button] = actionsFrom(template(), { ...filled, start: "toolbar", toolbarPlace: "button" });
+    expect(button.name).toBe("Fire ball (button)");
+    expect(JSON.parse(button.content)[0]).toMatchObject({ Type: "AddToolbarButton", Data: { Action: "my/Fire ball" } });
   });
 
   // Nothing checks who types a chat command, so an action for GMs does.

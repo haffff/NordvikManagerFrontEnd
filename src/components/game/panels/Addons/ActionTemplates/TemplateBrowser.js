@@ -15,7 +15,7 @@ import { upgradeSteps } from "../ActionEditor/stepAliases";
 import { readSettings, settingProblem, settingValue } from "./actionSettings";
 import { SettingField } from "./SettingField";
 import {
-  STARTS, TEMPLATE_ADDON_CATEGORY, TEMPLATE_CATEGORIES, actionsFrom, commandNames, filterTemplates, missingFor, stepNotices,
+  STARTS, TEMPLATE_ADDON_CATEGORY, TEMPLATE_CATEGORIES, TOOLBAR_PLACES, actionsFrom, defaultToolbarPlace, commandNames, filterTemplates, missingFor, stepNotices,
   templateCategoryName, templateFromName, templateSource, templateSources, templateStarts, templateSteps,
 } from "./templates";
 
@@ -63,6 +63,9 @@ export const TemplateForm = ({ template, defsByType, aliases, actionNames, hooks
   const [start, setStart] = React.useState(starts[0]);
   const [command, setCommand] = React.useState(template.command ?? "");
   const [players, setPlayers] = React.useState(!!template.forPlayers);
+  // Follows "players can use it" until the GM picks a place.
+  const [pickedPlace, setPickedPlace] = React.useState(null);
+  const toolbarPlace = pickedPlace ?? defaultToolbarPlace(players);
   const [showSteps, setShowSteps] = React.useState(false);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
 
@@ -72,13 +75,14 @@ export const TemplateForm = ({ template, defsByType, aliases, actionNames, hooks
   const network = template.from === "addon" && template.addonNetwork ? networkSummary({ network: template.addonNetwork }) : null;
   const hook = hooks.find((h) => Number(h.value) === Number(template.hook));
 
-  const made = actionsFrom(template, { prefix: prefix.trim(), name: name.trim(), values, start, command, players });
+  const made = actionsFrom(template, { prefix: prefix.trim(), name: name.trim(), values, start, command, players, toolbarPlace });
   const taken = made.map((a) => (a.prefix ? `${a.prefix}/${a.name}` : a.name)).find((n) => actionNames.includes(n));
   const problem = !name.trim() ? "Give it a name."
     : /\//.test(prefix + name) ? "A name can't have \"/\" in it."
       : taken ? `There is already an action called ${taken}.`
         : missing.steps.length ? "This server is too old for it."
           : start === "chatCommand" && !commandNames(command).length ? "Type the chat command that starts it."
+            : start === "toolbar" && players && TOOLBAR_PLACES[toolbarPlace].gmOnly ? "Players don't see the Addons menu: pick another place in the toolbar."
             : settings.some((s) => settingProblem(s, values[s.key])) ? "Check the settings above." : null;
 
   return (
@@ -132,7 +136,18 @@ export const TemplateForm = ({ template, defsByType, aliases, actionNames, hooks
           {start === "chatCommand" && commandNames(command).length > 0 && (
             <Text fontSize="2xs" color={T.muted} mt="2px">Typed in the chat as {commandNames(command).map((c) => `/${c}`).join(" or ")}.</Text>
           )}
-          {STARTS[start].place && <Text fontSize="2xs" color={T.muted} mt="2px">This also makes “{made[1].name}”, the action that puts it there.</Text>}
+          {start === "toolbar" && (
+            <Box mt={2}>
+              <FieldLabel>Where in the toolbar</FieldLabel>
+              <NativeSelect.Root size="sm">
+                <NativeSelect.Field aria-label="Where in the toolbar" value={toolbarPlace} onChange={(e) => setPickedPlace(e.target.value)}>
+                  {Object.entries(TOOLBAR_PLACES).map(([key, p]) => <option key={key} value={key}>{p.label}</option>)}
+                </NativeSelect.Field>
+                <NativeSelect.Indicator />
+              </NativeSelect.Root>
+            </Box>
+          )}
+          {made.length > 1 && <Text fontSize="2xs" color={T.muted} mt="2px">This also makes “{made[1].name}”, the action that puts it there. To move it to another menu later, edit that action.</Text>}
         </Box>
 
         {start !== "event" && (

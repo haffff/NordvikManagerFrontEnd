@@ -59,12 +59,25 @@ describe("TemplateBrowser", () => {
     fireEvent.change(screen.getByLabelText("Map to show"), { target: { value: "m1" } });
     await userEvent.click(screen.getByRole("checkbox", { name: "Loud" }));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "To the cave" } });
+    expect(screen.getByLabelText("Where in the toolbar")).toHaveValue("addons");
+    fireEvent.change(screen.getByLabelText("Where in the toolbar"), { target: { value: "button" } });
     fireEvent.click(screen.getByRole("button", { name: "Create action" }));
 
     const [[main, placing]] = onCreate.mock.calls[0];
     expect(main).toMatchObject({ prefix: "my", name: "To the cave", source: "builtin:scene" });
     expect(JSON.parse(main.settings).map((s) => s.value)).toEqual(["m1", "1", "false"]);
     expect(placing.name).toBe("To the cave (button)");
+  });
+
+  it("won't put an action players use where they can't see it", async () => {
+    await show();
+    fireEvent.click(screen.getByText("Change scene"));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Players can use it too" }));
+    expect(screen.getByLabelText("Where in the toolbar")).toHaveValue("game");
+
+    fireEvent.change(screen.getByLabelText("Where in the toolbar"), { target: { value: "addons" } });
+    expect(screen.getByRole("button", { name: "Create action" })).toBeDisabled();
+    expect(screen.getByText(/Players don't see the Addons menu/)).toBeInTheDocument();
   });
 
   it("won't create with a wrong setting, a taken name or no chat command", async () => {

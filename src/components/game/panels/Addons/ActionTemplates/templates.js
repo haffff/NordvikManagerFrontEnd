@@ -26,11 +26,34 @@ export const STARTS = {
   mapMenu: { label: "Right-click on the map", place: { Type: "AddMenuItem", Data: { Location: "battlemap" } } },
   tokenMenu: { label: "Right-click on a token", place: { Type: "AddMenuItem", Data: { Location: "battlemap_element" } } },
   cardMenu: { label: "Right-click on a card", place: { Type: "AddMenuItem", Data: { Location: "cards_item" } } },
-  toolbar: { label: "Button in the toolbar", place: { Type: "AddToolbarButton", Data: {} } },
+  toolbar: { label: "From the toolbar" },
   chatCommand: { label: "Chat command" },
   event: { label: "When something happens" },
   manual: { label: "Only when another action or a card calls it" },
 };
+
+// Where in the toolbar a "toolbar" start goes. The top bar stays short: a menu's Actions submenu
+// is the usual place, a button of its own is there for what is used all the time.
+export const TOOLBAR_PLACES = {
+  addons: { label: "Addons → Actions (only GMs see it)", gmOnly: true,
+    place: { Type: "AddMenuItem", Data: { Location: "addons", SubMenuId: "addons_actions", SubMenuName: "Actions" } } },
+  game: { label: "Game → Actions",
+    place: { Type: "AddMenuItem", Data: { Location: "game", SubMenuId: "game_actions", SubMenuName: "Actions" } } },
+  button: { label: "A button of its own", place: { Type: "AddToolbarButton", Data: {} } },
+};
+
+/** Where a toolbar start goes unless the GM picks: the Addons menu, which players don't see, only for GMs' actions. */
+export const defaultToolbarPlace = (players) => (players ? "game" : "addons");
+
+// The step that puts an action where it starts from, and what kind of place that is.
+function placeOf(start, toolbarPlace) {
+  if (start === "toolbar") {
+    const where = TOOLBAR_PLACES[toolbarPlace] ?? TOOLBAR_PLACES.addons;
+    return { place: where.place, kind: where.place.Type === "AddToolbarButton" ? "button" : "menu", label: STARTS.toolbar.label };
+  }
+  const place = STARTS[start]?.place;
+  return place ? { place, kind: "menu", label: STARTS[start].label } : null;
+}
 
 const HOOK_LOAD = 5;
 const HOOK_CHAT_COMMAND = 19;
@@ -136,7 +159,7 @@ const GM_ONLY = { Type: "RequirePermission", Data: { Label: "Only GMs", EntityId
  * The actions to add for a filled-in template (action_add's data): the action, and for a
  * menu or button start a second one that puts it there whenever someone loads the game.
  */
-export function actionsFrom(template, { prefix, name, values = {}, start, command, players = false }) {
+export function actionsFrom(template, { prefix, name, values = {}, start, command, players = false, toolbarPlace = defaultToolbarPlace(players) }) {
   // An event has nobody to let in: the form doesn't ask, whatever was chosen for another start.
   const permission = players && start !== "event" ? { genericPermission: EXECUTE } : {};
   const hook = start === "chatCommand" ? HOOK_CHAT_COMMAND : start === "event" ? template.hook ?? 0 : 0;
@@ -151,16 +174,17 @@ export function actionsFrom(template, { prefix, name, values = {}, start, comman
     source: templateSource(template),
     ...permission,
   };
-  const place = STARTS[start]?.place;
-  if (!place) return [main];
+  const where = placeOf(start, toolbarPlace);
+  if (!where) return [main];
   const full = prefix ? `${prefix}/${name}` : name;
+  const menuName = start === "toolbar" ? TOOLBAR_PLACES[toolbarPlace]?.label.replace(/ \(.*\)$/, "") : "right-click menu";
   return [main, {
-    prefix, name: `${name} (${start === "toolbar" ? "button" : "menu"})`,
-    description: `Adds ${full} to the ${start === "toolbar" ? "toolbar" : "right-click menu"} when someone loads the game. Delete it with that action.`,
+    prefix, name: `${name} (${where.kind})`,
+    description: `Adds ${full} to the ${where.kind === "button" ? "toolbar" : menuName} when someone loads the game. Delete it with that action.`,
     hook: HOOK_LOAD, hookFilter: null, isEnabled: true, settings: null, source: null,
     content: JSON.stringify([{
-      Type: place.Type,
-      Data: { Label: STARTS[start].label, ...place.Data, Name: `${prefix}_${name}`.replace(/[^\p{L}\p{N}_]+/gu, "_"), UiName: name, Action: full, GmOnly: !players },
+      Type: where.place.Type,
+      Data: { Label: where.label, ...where.place.Data, Name: `${prefix}_${name}`.replace(/[^\p{L}\p{N}_]+/gu, "_"), UiName: name, Action: full, GmOnly: !players },
     }]),
   }];
 }
