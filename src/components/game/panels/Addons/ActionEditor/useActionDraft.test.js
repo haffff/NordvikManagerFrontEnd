@@ -28,6 +28,17 @@ describe("draftReducer", () => {
     expect(isDirty(s)).toBe(false);
   });
 
+  // The server keeps a lifted limit lifted, so undo after saving can't show it back.
+  it("doesn't bring a lifted source back once saved", () => {
+    let s = draftReducer(initialDraftState, { type: "load", action: { ...action, source: "addon:x/y", sourceNetwork: "{}" } });
+    s = draftReducer(s, { type: "edit", apply: (d) => ({ ...d, action: { ...d.action, source: "", sourceNetwork: null } }) });
+    expect(draftReducer(s, { type: "undo" }).action.source).toBe("addon:x/y");
+
+    s = draftReducer(draftReducer(s, { type: "saved" }), { type: "undo" });
+    expect(s.action).toMatchObject({ source: "", sourceNetwork: null });
+    expect(isDirty(s)).toBe(false);
+  });
+
   it("is clean again when an edit is undone", () => {
     let s = setDice(load(), "2d6");
     s = draftReducer(s, { type: "undo" });

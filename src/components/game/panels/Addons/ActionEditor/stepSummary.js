@@ -4,7 +4,11 @@
 //   {Arg}     is replaced with the step's value for that argument
 //   [ ... ]   is an optional part, dropped when any {Arg} inside it is empty
 // A required {Arg} that is empty shows as a "missing" marker so unfinished steps stand out.
+// An argument that doesn't apply (the step's Operation hides it) is left out, even when it
+// still holds a value from before; an empty one shows its default.
 // Steps without a template fall back to their first few filled arguments.
+
+import { isArgVisible } from "./argVisibility";
 
 const MAX_VALUE_LENGTH = 48;
 const FALLBACK_ARG_COUNT = 3;
@@ -73,17 +77,18 @@ export function parseTemplate(template) {
   return parts;
 }
 
-function renderParts(parts, data, out) {
+function renderParts(parts, data, out, hidden) {
   for (const p of parts) {
     if (p.text !== undefined) {
       out.push({ kind: "text", text: p.text });
     } else if (p.arg !== undefined) {
+      if (hidden.has(p.arg)) continue;
       const v = shortValue(data?.[p.arg]);
       if (v) out.push(...splitTokens(v));
       else out.push({ kind: "missing", text: p.arg });
     } else if (p.optional) {
       const args = p.optional.filter((x) => x.arg !== undefined).map((x) => x.arg);
-      if (args.every((a) => !isEmpty(data?.[a]))) renderParts(p.optional, data, out);
+      if (args.every((a) => !hidden.has(a) && !isEmpty(data?.[a]))) renderParts(p.optional, data, out, hidden);
     }
   }
 }
@@ -109,7 +114,13 @@ export function summarizeStep(step, def) {
   let segments = [];
 
   if (def?.summary) {
-    renderParts(parseTemplate(def.summary), data, segments);
+    const args = def.arguments ?? [];
+    const hidden = new Set(args.filter((a) => !isArgVisible(a, data, args)).map((a) => a.name));
+    // Only a choice's default (an Operation) says what the step does; others would be noise.
+    const defaults = Object.fromEntries(args
+      .filter((a) => a.options?.length && !isEmpty(a.default) && isEmpty(data[a.name]))
+      .map((a) => [a.name, a.default]));
+    renderParts(parseTemplate(def.summary), { ...data, ...defaults }, segments, hidden);
   } else {
     const args = (def?.arguments ?? []).map((a) => a.name);
     const names = args.length ? args : Object.keys(data).filter((k) => k !== "Label" && k !== "Comment");

@@ -42,6 +42,32 @@ describe("summarizeStep", () => {
     expect(s.text).toBe("Mystery · B two, C %x%");
   });
 
+  // One step, several operations: what the chosen one doesn't use is left out.
+  describe("with an Operation", () => {
+    const when = (Value) => ({ conditions: [{ field: "Operation", value: Value }] });
+    const def = {
+      summary: "{Operation} {PropertyName} of {ParentId}[ = {PropertyValue}][ by {Amount}][: {Properties}]",
+      arguments: [
+        { name: "Operation", options: ["Set", "SetMany", "Change"], default: "Set" }, { name: "ParentId" },
+        { name: "PropertyName", ...when("Set|Change") }, { name: "PropertyValue", ...when("Set") },
+        { name: "Amount", ...when("Change") }, { name: "Properties", ...when("SetMany") },
+      ],
+    };
+    const text = (Data) => summarizeStep({ Type: "Property", Data }, def).text.replace(/ +/g, " ");
+
+    it("leaves out a value left over from another operation", () => {
+      expect(text({ Operation: "Change", ParentId: "x", PropertyName: "hp", PropertyValue: "5", Amount: "-3" })).toBe("Change hp of x by -3");
+    });
+
+    it("shows the default operation, and what it still needs", () => {
+      expect(text({ ParentId: "x" })).toBe("Set ‹PropertyName› of x");
+    });
+
+    it("doesn't ask for what the operation has no use for", () => {
+      expect(text({ Operation: "SetMany", ParentId: "x", Properties: "hp=1" })).toBe("SetMany of x: hp=1");
+    });
+  });
+
   it("handles unknown step types", () => {
     expect(summarizeStep({ Type: "Gone", Data: { Foo: "bar" } }, undefined).text).toBe("Gone · Foo bar");
   });

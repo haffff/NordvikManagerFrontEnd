@@ -18,7 +18,7 @@ describe('StepField findkind and propertyowner', () => {
 
     fireEvent.focus(screen.getByRole('textbox'));
 
-    for (const label of ['Tokens', 'Cards', 'Maps', 'Players']) {
+    for (const label of ['Tokens', 'Cards', 'Maps', 'Players', 'Playlists', 'Materials']) {
       expect(screen.getByText(new RegExp(`^${label}`))).toBeInTheDocument();
     }
   });

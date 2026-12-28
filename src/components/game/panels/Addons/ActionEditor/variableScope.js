@@ -4,6 +4,7 @@ import { stepsBefore } from "./stepTree";
 //
 // Sources, in the order the backend fills them:
 //   built-ins      set for every action (ActionProcessingService.ExecActionAsync)
+//   settings       the action's settings (ActionSettings), over what a caller passes
 //   hook           the trigger's variables (HookInfoDto.Variables)
 //   steps          arguments marked isOutput (e.g. Output, ItemName) and RunScript
 //                  `return { a, b }` keys
@@ -73,14 +74,15 @@ export function variablesUsedBy(step, def) {
 /**
  * Variables available when the step with id `stepId` runs: what steps before it set,
  * inside blocks too (blocks share the action's variables).
- * @returns {{name:string, source:'builtin'|'hook'|'input'|'step', kind:string, fields:string[], stepId?:string}[]}
+ * @returns {{name:string, source:'builtin'|'setting'|'hook'|'input'|'step', kind:string, fields:string[], stepId?:string}[]}
  */
-export function variablesAvailableAt(steps, stepId, defsByType, hookVariables = [], inputs = []) {
+export function variablesAvailableAt(steps, stepId, defsByType, hookVariables = [], inputs = [], settings = []) {
   const seen = new Map();
   const add = (name, source, shape, from) => {
     if (!seen.has(name)) seen.set(name, { name, source, kind: shape?.kind ?? "value", fields: shape?.fields ?? [], stepId: from });
   };
   BUILTIN_VARIABLES.forEach((n) => add(n, "builtin"));
+  settings.forEach((n) => add(n, "setting"));
   hookVariables.forEach((n) => add(n, "hook"));
   inputs.forEach((n) => add(n, "input"));
   const known = {};

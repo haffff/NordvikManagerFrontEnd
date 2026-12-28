@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 
 vi.mock("../../../../ui/dialog", () => ({}));
 import { rankSteps } from "./StepPicker";
+import { categoryColor, compareCategories } from "./editorTheme";
 
 // Finding a step by what you want to do, not by its name: "monsters" finds Find.
 describe("rankSteps", () => {
@@ -17,5 +18,13 @@ describe("rankSteps", () => {
 
   it("puts keyword hits before description hits", () => {
     expect(rankSteps(defs, "damage").map((d) => d.value)).toEqual(["RollDice", "SendChat"]);
+  });
+});
+
+describe("step groups", () => {
+  it("lists what GMs reach for first, Advanced last, and unknown groups after", () => {
+    expect(["Zeta", "Advanced", "Properties", "Audio", "Ask a player"].sort(compareCategories))
+      .toEqual(["Ask a player", "Properties", "Advanced", "Audio", "Zeta"]);
+    expect(categoryColor("Zeta")).toBe("gray");
   });
 });

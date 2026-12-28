@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Badge, Box, Flex, Input, Text } from "@chakra-ui/react";
 import { DialogRoot, DialogContent, DialogBody } from "../../../../ui/dialog";
-import { T, categoryColor } from "./editorTheme";
+import { T, categoryColor, compareCategories } from "./editorTheme";
 
 // "Add step" palette: type to search step names, descriptions and categories;
 // ↑/↓ + Enter to pick. Recently used step types are listed first.
@@ -53,7 +53,7 @@ export const StepPicker = ({ open, onClose, onPick, stepDefinitions }) => {
     if (query.trim()) return rankSteps(defs, query).map((d) => ({ d, group: null }));
     const recent = readRecent().map((t) => defs.find((d) => d.value === t)).filter(Boolean);
     const byCat = [...defs].sort((a, b) =>
-      (a.category ?? "").localeCompare(b.category ?? "") || a.name.localeCompare(b.name));
+      compareCategories(a.category, b.category) || a.name.localeCompare(b.name));
     return [
       ...recent.map((d) => ({ d, group: "Recently used" })),
       ...byCat.map((d) => ({ d, group: d.category ?? "Other" })),

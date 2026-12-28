@@ -64,8 +64,15 @@ export function draftReducer(state, msg) {
         lastKey: null,
       };
     }
-    case "saved":
-      return { ...state, saved: snapshotKey(state.action, state.steps), lastKey: null };
+    case "saved": {
+      // Saving without the source lifts its limit for good: the server won't take it back,
+      // so undo doesn't show it back either.
+      const lifted = state.action && !state.action.source;
+      const kept = (entries) => (lifted
+        ? entries.map((e) => (e.action?.source ? { ...e, action: { ...e.action, source: state.action.source, sourceNetwork: null } } : e))
+        : entries);
+      return { ...state, past: kept(state.past), future: kept(state.future), saved: snapshotKey(state.action, state.steps), lastKey: null };
+    }
     case "breakMerge":
       return { ...state, lastKey: null };
     default:

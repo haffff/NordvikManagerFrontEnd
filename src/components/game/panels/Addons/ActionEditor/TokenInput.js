@@ -9,7 +9,7 @@ import { extractVariableRefs } from "./variableScope";
 //  - `mode="whole"` instead suggests complete values (used for action names).
 // Tokens that aren't known at this point are listed under the field as a hint.
 
-const SOURCE_LABEL = { builtin: "built-in", hook: "trigger", input: "input", step: "step" };
+const SOURCE_LABEL = { builtin: "built-in", setting: "setting", hook: "trigger", input: "input", step: "step" };
 const MAX_ITEMS = 12;
 
 // Returns { start, query } when the caret sits right after an unfinished "%query".
