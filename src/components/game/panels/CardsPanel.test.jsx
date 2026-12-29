@@ -41,6 +41,7 @@ vi.mock('../../../helpers/transport', () => ({
   ActiveTransportManager: { Send: vi.fn(), Subscribe: vi.fn(), Unsubscribe: vi.fn() },
 }));
 vi.mock('./CardPanel', () => ({ default: () => null }));
+vi.mock('./MakePackDialog', () => ({ default: () => null }));
 vi.mock('../settings/CardSettingsPanel', () => ({ default: () => null }));
 
 import { CardsPanel } from './CardsPanel';

@@ -15,6 +15,7 @@ import { FaExchangeAlt } from '@react-icons/all-files/fa/FaExchangeAlt';
 import { FaExternalLinkAlt } from '@react-icons/all-files/fa/FaExternalLinkAlt';
 import { FaFile } from '@react-icons/all-files/fa/FaFile';
 import { FaFolder } from '@react-icons/all-files/fa/FaFolder';
+import { FaImages } from '@react-icons/all-files/fa/FaImages';
 import { FaHashtag } from '@react-icons/all-files/fa/FaHashtag';
 import { FaHdd } from '@react-icons/all-files/fa/FaHdd';
 import { FaUpload } from '@react-icons/all-files/fa/FaUpload';
@@ -37,6 +38,8 @@ import ClientMediator from '../../../ClientMediator';
 import { usePermissions } from '../../../contexts/PermissionsContext';
 import { ENTITY_TYPES, PERM } from '../../BattleMap/Helpers/permissionBits';
 import LookupPanel from './Addons/LookupPanel';
+import SharedContentPanel from './SharedContentPanel';
+import { creditLine, sharedContentAvailable } from '../../../helpers/sharedContent';
 import DTreeListItem from '../../uiComponents/base/List/DTreeListItem';
 import { toaster } from '../../ui/toaster';
 import { Checkbox } from '../../ui/checkbox';
@@ -301,7 +304,13 @@ export const MaterialsPanel = ({ state }) => {
     const [linkModalOpen, setLinkModalOpen] = React.useState(false);
     const onFolderRenameOpenRef         = React.useRef(null);
     const editingAudioRef               = React.useRef(false);
-    const treeRefreshRef                = React.useRef(null);
+    // One for each tab's tree: both are mounted, and each loads its own folders.
+    const mineRefreshRef                = React.useRef(null);
+    const allRefreshRef                 = React.useRef(null);
+    const refreshTrees                  = React.useCallback(() => {
+        mineRefreshRef.current?.();
+        allRefreshRef.current?.();
+    }, []);
 
     // Editors see everyone's materials and may move them between database and the server's
     // own folder; linking files from the host's disk is for the server's local admin only.
@@ -354,9 +363,9 @@ export const MaterialsPanel = ({ state }) => {
         uploadMaterials(files, { parentFolder }).then(() => {
             setIgnoreRefresh(false);
             loadData();
-            treeRefreshRef.current?.();
+            refreshTrees();
         });
-    }, [loadData]);
+    }, [loadData, refreshTrees]);
 
     // ── "+ Upload files here" / "Link local file or folder…" rows ─────────────
     // Each open folder (and the top level) ends with them; they add into that folder.
@@ -383,6 +392,14 @@ export const MaterialsPanel = ({ state }) => {
                         title={`Link files or folders on the server's disk ${where}, without copying them`}>
                         <Icon as={FaHdd} boxSize="10px" />
                         Link local file or folder…
+                    </Button>
+                )}
+                {/* What's added there goes to the top of the list, so only that row offers it. */}
+                {!parentId && canEditGame && sharedContentAvailable() && (
+                    <Button size="2xs" variant="outline" onClick={() => DockableHelper.NewFloating(state, <SharedContentPanel />)}
+                        title="Find maps, portraits and tokens other people shared">
+                        <Icon as={FaImages} boxSize="10px" />
+                        Shared content…
                     </Button>
                 )}
             </Flex>
@@ -419,8 +436,8 @@ export const MaterialsPanel = ({ state }) => {
     const handleLinked = React.useCallback(({ keepOpen = false } = {}) => {
         if (!keepOpen) setLinkModalOpen(false);
         loadData();
-        treeRefreshRef.current?.();
-    }, [loadData]);
+        refreshTrees();
+    }, [loadData, refreshTrees]);
 
     // ── clipboard ───────────────────────────────────────────────────────────
 
@@ -477,6 +494,7 @@ export const MaterialsPanel = ({ state }) => {
                             <Flex direction="column" alignItems="center" gap="4px" p="2px">
                                 <ResourceImage id={item.id} height="200px" fallbackSrc={undefined} thumbnail />
                                 <Text fontSize="12px" fontWeight="medium">{item.name}</Text>
+                                {creditLine(item) && <Text fontSize="11px" opacity={0.8}>{creditLine(item)}</Text>}
                             </Flex>
                         }
                     >
@@ -530,7 +548,7 @@ export const MaterialsPanel = ({ state }) => {
 
     // ── shared resource list renderer ───────────────────────────────────────
 
-    const renderResourceList = (items, { readOnly = false } = {}) => (
+    const renderResourceList = (items, { readOnly = false, refreshRef = mineRefreshRef } = {}) => (
         // The tree scrolls itself (virtualized), so this only passes the height down.
         <Flex flex="1" minH={0} direction="column">
             <DList flex="1" minH={0}>
@@ -579,7 +597,7 @@ export const MaterialsPanel = ({ state }) => {
                     )}
                     entityType="ResourceModel"
                     addonMenu={MATERIAL_ADDON_MENU}
-                    refreshRef={readOnly ? undefined : treeRefreshRef}
+                    refreshRef={readOnly ? undefined : refreshRef}
                     onRefresh={loadData}
                     renderAddRow={readOnly ? undefined : renderAddRow}
                 />
@@ -625,7 +643,7 @@ export const MaterialsPanel = ({ state }) => {
                     setCollection={setResources}
                     commandPrefix="resource"
                     paused={ignoreRefresh}
-                    onAdd={() => treeRefreshRef.current?.()}
+                    onAdd={() => refreshTrees()}
                 />
 
                 {canEditGame ? (
@@ -640,7 +658,7 @@ export const MaterialsPanel = ({ state }) => {
                         </Tabs.Content>
 
                         <Tabs.Content value="all" display="flex" flexDirection="column" flex="1" minH={0} p={0}>
-                            {renderResourceList(allResources)}
+                            {renderResourceList(allResources, { refreshRef: allRefreshRef })}
                         </Tabs.Content>
                     </Tabs.Root>
                 ) : (

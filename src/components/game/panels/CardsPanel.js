@@ -6,6 +6,7 @@ import { ActiveWebHelper as WebHelper } from "../../../helpers/transport";
 import DockableHelper from "../../../helpers/DockableHelper";
 import { ActiveTransportManager as WebSocketManagerInstance } from "../../../helpers/transport";
 import CardPanel from "./CardPanel";
+import MakePackDialog from "./MakePackDialog";
 import DTreeList from "../../uiComponents/treeList/DTreeList";
 import InputModal from "../../uiComponents/base/Modals/InputModal";
 import ClientMediator from "../../../ClientMediator";
@@ -13,6 +14,7 @@ import { usePermissions } from "../../../contexts/PermissionsContext";
 import { ENTITY_TYPES, PERM } from "../../BattleMap/Helpers/permissionBits";
 import CollectionSyncer from "../../uiComponents/base/CollectionSyncer";
 import DListItemButton from "../../uiComponents/base/List/ListItemDetails/DListItemButton";
+import { FaClone } from "@react-icons/all-files/fa/FaClone";
 import { FaMinusCircle } from "@react-icons/all-files/fa/FaMinusCircle";
 import { Box, Flex, Image, Text } from "@chakra-ui/react";
 import CardSettingsPanel from "../settings/CardSettingsPanel";
@@ -36,6 +38,8 @@ export const CardsPanel = ({ state }) => {
   const addParentRef = React.useRef(null);
   const treeRefreshRef = React.useRef(null);
   const [templates, setTemplates] = React.useState([]);
+  // The cards a property pack is being made of: { name, cardIds }.
+  const [packing, setPacking] = React.useState(null);
 
   const { hasEntityPermission } = usePermissions();
   const gameId = React.useMemo(() => ClientMediator.sendCommand("Game", "GetGameId"), []);
@@ -117,12 +121,14 @@ export const CardsPanel = ({ state }) => {
         }}
       />
 
+      <MakePackDialog source={packing} onClose={() => setPacking(null)} />
       <DTreeList
         withAddItem={canAddCards}
         entityType={"CardModel"}
         transferKind="card"
         estimatedRowHeight={52}
         addonMenu={CARD_ADDON_MENU}
+        folderActions={[{ name: "Make Property Pack…", icon: FaClone, onClick: ({ folderName, itemIds }) => setPacking({ name: folderName, cardIds: itemIds }) }]}
         items={panels}
         refreshRef={treeRefreshRef}
         onRefresh={loadData}
@@ -146,6 +152,13 @@ export const CardsPanel = ({ state }) => {
                   );
                 }}
               />
+              {canEditFolders && (
+                <DListItemButton
+                  label={"Make Property Pack…"}
+                  icon={FaClone}
+                  onClick={() => setPacking({ name: item.name, cardIds: [item.id] })}
+                />
+              )}
               <DListItemButton
                 label={"Delete"}
                 icon={FaMinusCircle}

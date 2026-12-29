@@ -57,6 +57,7 @@ export const LookupPanel = ({ name, content, contentType }) => {
         case "image/png":
         case "image/jpeg":
         case "image/gif":
+        case "image/webp":
         case 0:
         case 1:
         case 2:

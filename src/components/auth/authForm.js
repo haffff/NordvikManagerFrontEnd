@@ -1,7 +1,6 @@
 import * as React from 'react';
 import { Box, Button, Center, Heading, Link, Stack, Text } from '@chakra-ui/react';
-import CentralWebHelper from '../../helpers/CentralWebHelper';
-import { isHostMode, isPlayerMode } from '../../helpers/appMode';
+import { centralPageUrl } from '../../helpers/centralPage';
 
 // What the sign-in and register forms (the player client's and the GM app's) share.
 
@@ -55,11 +54,10 @@ export const AuthErrors = ({ messages }) =>
 
 /** To the account page on Central, in a new tab; nothing where its address isn't known. */
 export const AccountPageLink = ({ children, ...props }) => {
-  const centralRoot = CentralWebHelper.BaseUrl?.replace(/\/api$/, '') ?? '';
-  // Relative only where Central serves the page itself: the player client and the browser host.
-  if (!centralRoot && !isPlayerMode() && !isHostMode()) return null;
+  const href = centralPageUrl('/profile');
+  if (!href) return null;
   return (
-    <Link href={`${centralRoot}/profile`} target="_blank" rel="noopener noreferrer" fontSize="sm" {...props}>
+    <Link href={href} target="_blank" rel="noopener noreferrer" fontSize="sm" {...props}>
       {children}
     </Link>
   );
